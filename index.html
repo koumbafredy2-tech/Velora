@@ -384,6 +384,7 @@
                 coords: existing ? existing.coords : { lat: matchedReg.lat, lng: matchedReg.lng },
                 verified: !!row.is_verified || !!row.certifiee || row.plan === 'pro' || row.plan === 'vip',
       plan: row.plan || 'free',
+                trial_ends_at: row.trial_ends_at || null,
                 certPreRegistered: !!row.preinscription_certification,
                 isOwner: existing ? !!existing.isOwner : false,
                 isDemo: false
@@ -3168,12 +3169,28 @@
       const th = resolveTheme(shop);
       const shareUrl = `velora.shop/b/${shop.slug}`;
       const myProducts = state.products.filter(p => p.shopId === shop.id);
-      const isFreeLimited = !shop.verified;
-      const limitReached = isFreeLimited && myProducts.length >= FREE_ARTICLE_LIMIT;
-      const limitPct = Math.min(100, Math.round((myProducts.length / FREE_ARTICLE_LIMIT) * 100));
+     const trialEnd = shop.trial_ends_at ? new Date(shop.trial_ends_at) : null;
+  const trialDiffMs = trialEnd ? (trialEnd - new Date()) : 0;
+  const trialDaysLeft = trialEnd ? Math.ceil(trialDiffMs / (1000 * 60 * 60 * 24)) : 0;
+  const hasActiveTrial = !shop.verified && trialEnd && trialDiffMs > 0;
+  const trialExpired = !shop.verified && trialEnd && trialDiffMs <= 0;
+  const isFreeLimited = !shop.verified && !hasActiveTrial;
+  const limitReached = isFreeLimited && myProducts.length >= FREE_ARTICLE_LIMIT;
+  const limitPct = Math.min(100, Math.round((myProducts.length / FREE_ARTICLE_LIMIT) * 100));
 
-      return `
-        <div class="pt-5 space-y-5 anim-fade-in">
+  let trialBannerHtml = '';
+  if (trialExpired) {
+    trialBannerHtml = `<div style="background:#fef2f2;border:1px solid #ef4444;color:#991b1b;padding:12px 14px;border-radius:14px;font-size:13px;"><strong>Votre essai gratuit de 14 jours est terminé.</strong> Passez au Pack Pro (5 000 FCFA/mois) pour continuer à publier en illimité.</div>`;
+  } else if (hasActiveTrial && trialDaysLeft <= 3) {
+    const label = trialDaysLeft === 1 ? 'demain' : `dans ${trialDaysLeft} jours`;
+    trialBannerHtml = `<div style="background:#fffbeb;border:1px solid #f59e0b;color:#92400e;padding:12px 14px;border-radius:14px;font-size:13px;"><strong>Attention :</strong> votre essai gratuit se termine <strong>${label}</strong>. Activez votre Pack Pro avant la fin pour garder vos articles illimités.</div>`;
+  } else if (hasActiveTrial) {
+    trialBannerHtml = `<div style="background:#ecfdf5;border:1px solid #10b981;color:#065f46;padding:10px 14px;border-radius:14px;font-size:13px;">Offre de lancement active : il vous reste <strong>${trialDaysLeft} jours</strong> d'articles illimités offerts.</div>`;
+  }
+
+  return `
+    <div class="pt-5 space-y-5 anim-fade-in">
+      ${trialBannerHtml}
           <section
             id="dashShopHero"
             style="background: ${th.gradient}; color: ${th.primaryText};"
@@ -3316,7 +3333,9 @@
                   ${SVG.verified}
                   <span>${esc(t('unlimitedVerified'))}</span>
                 </span>
-              ` : `
+             ` : hasActiveTrial ? `
+      <span class="text-xs font-semibold" style="color:#065f46;">Essai illimité (${trialDaysLeft} j)</span>
+    ` : `
                 <span class="text-xs font-semibold ${limitReached ? 'text-plum' : 'text-ink-muted'}">
                   ${myProducts.length} / ${FREE_ARTICLE_LIMIT} ${esc(t('freeLimitCounter'))}
                 </span>
@@ -3966,7 +3985,7 @@
       const shop = state.shops.find(s => s.id === shopId);
       if (!shop) return;
       const currentCount = state.products.filter(p => p.shopId === shopId).length;
-      if (!shop.verified && currentCount >= FREE_ARTICLE_LIMIT) {
+     if (!shop.verified && !(shop.trial_ends_at && new Date(shop.trial_ends_at) > new Date()) && currentCount >= FREE_ARTICLE_LIMIT) {
         openLimitReachedModal(shopId);
         return;
       }
@@ -4291,7 +4310,7 @@
       event.preventDefault();
       const shop = state.shops.find(s => s.id === shopId);
       const currentCount = state.products.filter(p => p.shopId === shopId).length;
-      if (shop && !shop.verified && currentCount >= FREE_ARTICLE_LIMIT) {
+     if (shop && !shop.verified && !(shop.trial_ends_at && new Date(shop.trial_ends_at) > new Date()) && currentCount >= FREE_ARTICLE_LIMIT) {
         closeModal('publishModal');
         openLimitReachedModal(shopId);
         return;
