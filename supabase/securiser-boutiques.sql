@@ -51,10 +51,9 @@ grant execute on function private.request_key(), private.key_hash(text),
 create or replace function private.register_shop_key()
 returns trigger language plpgsql security definer set search_path = public, private as $$
 BEGIN
-  IF current_user IN ('anon', 'authenticated') THEN
-    IF private.request_key() IS NULL THEN
-      RAISE EXCEPTION 'OWNER_KEY_REQUIRED' USING ERRCODE = '42501';
-    END IF;
+  -- (Pas de test sur current_user ici : dans une fonction security definer il vaut toujours le propriétaire.
+  --  La règle shops_creation exige déjà la clé pour le site.)
+  IF private.request_key() IS NOT NULL THEN
     INSERT INTO private.shop_keys (shop_id, key_hash)
     VALUES (NEW.id, private.key_hash(private.request_key()))
     ON CONFLICT (shop_id) DO NOTHING;
@@ -86,7 +85,7 @@ create trigger trg_protect_shop_moderation before insert or update on public.sho
 
 -- 4) Récupération des boutiques créées avant cette mise à jour (Eden) :
 --    le premier téléphone qui la réclame avec sa clé en devient propriétaire, une seule fois.
---    Ne marche que pour les boutiques créées avant le 2026-12-12 et réclamées avant le 2027-01-15.
+--    Ne marche que pour les boutiques créées avant le 2026-12-11 à 04:00 UTC et réclamées avant le 2027-01-15.
 create or replace function public.claim_legacy_shop(p_shop_id text)
 returns boolean language plpgsql security definer set search_path = public, private as $$
 DECLARE
@@ -95,7 +94,7 @@ BEGIN
   IF k IS NULL THEN RETURN false; END IF;
   IF private.owns_shop(p_shop_id) THEN RETURN true; END IF;
   IF now() > '2027-01-15'::timestamptz THEN RETURN false; END IF;
-  IF NOT EXISTS (SELECT 1 FROM public.shops WHERE id = p_shop_id AND created_at < '2026-12-12'::timestamptz) THEN
+  IF NOT EXISTS (SELECT 1 FROM public.shops WHERE id = p_shop_id AND created_at < '2026-12-11 04:00+00'::timestamptz) THEN
     RETURN false;
   END IF;
   INSERT INTO private.shop_keys (shop_id, key_hash) VALUES (p_shop_id, private.key_hash(k))
@@ -113,7 +112,9 @@ drop policy if exists "articles_all_access" on public.articles;
 
 create policy "shops_lecture" on public.shops for select to anon, authenticated using (true);
 create policy "shops_creation" on public.shops for insert to anon, authenticated
-  with check (private.request_key() is not null and private.shop_has_no_key(id));
+  with check (private.request_key() is not null);
+  -- (Le site renvoie la boutique en « upsert » : si elle existe déjà, c'est la règle de modification
+  --  ci-dessous qui décide, donc une clé étrangère est refusée.)
 create policy "shops_modif_proprietaire" on public.shops for update to anon, authenticated
   using (private.owns_shop(id)) with check (private.owns_shop(id));
 create policy "shops_suppr_proprietaire" on public.shops for delete to anon, authenticated
