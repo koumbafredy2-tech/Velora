@@ -312,6 +312,23 @@
       
 
     /**
+     * Enregistre « ce que je vends » (catégories choisies par la commerçante).
+     * Envoi séparé, ignoré tant que supabase/photos-tailles-categories.sql n'est pas appliqué.
+     */
+    async function sbSyncShopCategories(shop) {
+      if (!shop || shop.isDemo) return;
+      try {
+        await fetch(`${SUPABASE_URL}/rest/v1/shops?id=eq.${encodeURIComponent(shop.id)}`, {
+          method: 'PATCH',
+          headers: sbWriteHeaders({ 'Prefer': 'return=minimal' }),
+          body: JSON.stringify({ categories: shopCategoryIds(shop) })
+        });
+      } catch (e) {
+        // Silencieux
+      }
+    }
+
+    /**
      * Relit la date de fin d'essai fixée par Supabase pour une boutique qui vient d'être créée.
      * Si ce numéro WhatsApp a déjà eu son essai, la date est passée : on prévient la commerçante.
      */
@@ -354,7 +371,7 @@
           })
         });
         // Photos en plus et tailles : envoi séparé, ignoré tant que le script
-        // supabase/photos-et-tailles.sql n'a pas été appliqué.
+        // supabase/photos-tailles-categories.sql n'a pas été appliqué.
         await fetch(`${SUPABASE_URL}/rest/v1/articles?id=eq.${encodeURIComponent(prod.id)}`, {
           method: 'PATCH',
           headers: sbWriteHeaders({ 'Prefer': 'return=minimal' }),
@@ -433,6 +450,7 @@
                 verified: !!row.is_verified || !!row.certifiee || row.plan === 'pro' || row.plan === 'vip',
       plan: row.plan || 'free',
                 trial_ends_at: row.trial_ends_at || null,
+                categories: Array.isArray(row.categories) && row.categories.length ? row.categories.map(String) : (existing ? existing.categories || [] : []),
                 certPreRegistered: !!row.preinscription_certification,
                 isOwner: existing ? !!existing.isOwner : false,
                 isDemo: false
@@ -665,6 +683,7 @@
         catFashion: 'Mode',
         catBags: 'Chaussures & Sacs',
         catMakeup: 'Maquillage',
+        catJewelry: 'Bijoux & Accessoires',
         exploreOtherShops: 'Explorer les autres boutiques',
         copyLink: 'Copier le lien',
         seeMap: 'Voir sur la carte',
@@ -800,7 +819,8 @@
       { id: 'perfume', key: 'catPerfume' },
       { id: 'fashion', key: 'catFashion' },
       { id: 'bags', key: 'catBags' },
-      { id: 'makeup', key: 'catMakeup' }
+      { id: 'makeup', key: 'catMakeup' },
+      { id: 'jewelry', key: 'catJewelry' }
     ];
 
     const REGIONS = [
@@ -1032,7 +1052,8 @@
       primaryEnd: '#BE185D',
       accentColor: '#F472B6',
       surfaceColor: '#FDF2F8',
-      customOpen: false
+      customOpen: false,
+      categories: []
     };
 
     let dashStudio = { customOpen: false };
@@ -2435,7 +2456,9 @@
 
       const th = resolveTheme(shop);
       const allShopProducts = state.products.filter(p => p.shopId === shop.id);
-      const catsInShop = ['all', ...new Set(allShopProducts.map(p => p.category))];
+      const presentCats = new Set(allShopProducts.map(p => p.category));
+      const order = [...shopCategoryIds(shop), ...SELLABLE_CATEGORIES.map(c => c.id)];
+      const catsInShop = ['all', ...[...new Set(order)].filter(id => presentCats.has(id))];
       const visibleProducts = state.shopCategory === 'all'
         ? allShopProducts
         : allShopProducts.filter(p => p.category === state.shopCategory);
@@ -2831,6 +2854,12 @@
               </div>
             </div>
 
+            <div id="createCatsWrap">
+              <label class="block text-[11px] uppercase tracking-widest text-ink-muted font-semibold mb-1">Ce que vous vendez</label>
+              <p class="text-[11px] text-ink-muted mb-2">Vos clientes verront seulement ces rayons. Modifiable plus tard.</p>
+              <div id="createCatsChips" class="flex flex-wrap gap-2">${renderCategoryChoiceChips(formDraft.categories || [], 'toggleDraftCategory')}</div>
+            </div>
+
             <div class="pt-1">
               <label class="block text-[11px] uppercase tracking-widest text-ink-muted font-semibold mb-2">${esc(t('visualTheme'))}</label>
               ${renderThemePickerAndLivePreview('create', formDraft, formDraft.customOpen, formDraft.name, previewLoc, r.currency)}
@@ -2973,6 +3002,14 @@
               <span>${esc(t('publishArticle'))}</span>
             </button>
           </div>
+
+          <section class="bg-surface rounded-3xl border border-hairline p-4 sm:p-5 space-y-3 shadow-sm">
+            <div>
+              <h2 class="font-serif text-2xl font-semibold text-ink">Ce que je vends</h2>
+              <p class="text-xs text-ink-muted mt-0.5">Touchez pour ajouter ou retirer un rayon de votre boutique.</p>
+            </div>
+            <div id="dashCatsChips" class="flex flex-wrap gap-2">${renderCategoryChoiceChips(shopCategoryIds(shop).length ? shopCategoryIds(shop) : [...new Set(state.products.filter(p => p.shopId === shop.id).map(p => p.category))], 'toggleOwnShopCategory')}</div>
+          </section>
 
           <section class="bg-surface rounded-3xl border border-hairline p-4 sm:p-5 space-y-4 shadow-sm">
             <div class="flex items-center gap-2">
@@ -3710,6 +3747,8 @@
       const th = resolveTheme(shop);
       publishPhotoUrl = editing ? (editing.image || '') : '';
       publishExtraPhotos = editing ? [...(editing.extraImages || [])].slice(0, MAX_EXTRA_PHOTOS) : [];
+      const ownCats = shopCategoryIds(shop);
+      const publishCats = SELLABLE_CATEGORIES.filter(c => !ownCats.length || ownCats.includes(c.id) || (editing && editing.category === c.id));
 
       document.getElementById('publishModalBody').innerHTML = `
         <div class="sticky top-0 z-10 bg-surface/95 backdrop-blur px-5 py-4 border-b border-hairline flex items-center justify-between">
@@ -3767,9 +3806,9 @@
                 required
                 class="w-full px-3.5 py-2.5 rounded-2xl bg-ivory border border-hairline text-sm focus:outline-none focus:border-plum/50"
               >
-                <option value="" disabled ${editing ? '' : 'selected'}>Choisir…</option>
-                ${CATEGORIES.filter(c => c.id !== 'all').map(c => `
-                  <option value="${c.id}" ${editing && editing.category === c.id ? 'selected' : ''}>${esc(t(c.key))}</option>
+                <option value="" disabled ${editing || publishCats.length === 1 ? '' : 'selected'}>Choisir…</option>
+                ${publishCats.map(c => `
+                  <option value="${c.id}" ${(editing && editing.category === c.id) || (!editing && publishCats.length === 1) ? 'selected' : ''}>${esc(t(c.key))}</option>
                 `).join('')}
               </select>
             </div>
@@ -3886,6 +3925,13 @@
       const district = formDraft.district.trim();
       const whatsapp = formDraft.whatsapp.trim();
       if (!name || !district) return;
+      const categories = (formDraft.categories || []).filter(id => SELLABLE_CATEGORIES.some(c => c.id === id));
+      if (!categories.length) {
+        showToast('Choisissez au moins une chose que vous vendez');
+        const box = document.getElementById('createCatsWrap');
+        if (box) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
 
       let slug = slugify(name);
       let n = 2;
@@ -3913,6 +3959,7 @@
         coords: formDraft.coords || { lat: r.lat, lng: r.lng },
         verified: false,
         certPreRegistered: !!formDraft.certPreRegistered,
+        categories,
         isOwner: true,
         isDemo: false
       };
@@ -3938,11 +3985,12 @@
         primaryEnd: '#BE185D',
         accentColor: '#F472B6',
         surfaceColor: '#FDF2F8',
-        customOpen: false
+        customOpen: false,
+        categories: []
       };
 
       saveState();
-      sbSyncShop(newShop).then(() => sbRefreshTrial(newShop));
+      sbSyncShop(newShop).then(() => { sbSyncShopCategories(newShop); sbRefreshTrial(newShop); });
       showToast(newShop.certPreRegistered ? t('certSavedToast') : t('shopCreatedToast'));
       renderAll();
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -3956,6 +4004,63 @@
       sbSyncShop(shop);
       showToast(shop.certPreRegistered ? t('certSavedToast') : t('certCancelledToast'));
       renderAll();
+    }
+
+    const SELLABLE_CATEGORIES = CATEGORIES.filter(c => c.id !== 'all');
+
+    // Catégories d'une boutique : son choix, sinon toutes (anciennes boutiques)
+    function shopCategoryIds(shop) {
+      const chosen = (shop && Array.isArray(shop.categories) ? shop.categories : [])
+        .filter(id => SELLABLE_CATEGORIES.some(c => c.id === id));
+      return chosen.length ? chosen : [];
+    }
+
+    function renderCategoryChoiceChips(selected, toggleFn) {
+      return SELLABLE_CATEGORIES.map(c => {
+        const on = selected.includes(c.id);
+        return `
+          <button
+            type="button"
+            onclick="${toggleFn}('${c.id}')"
+            aria-pressed="${on}"
+            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border text-xs font-semibold transition-colors ${
+              on ? 'bg-plum text-ivory border-plum' : 'bg-surface text-ink-muted border-hairline hover:text-ink'
+            }"
+          >
+            ${on ? SVG.check : SVG.plus}
+            <span>${esc(t(c.key))}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function toggleDraftCategory(id) {
+      const list = formDraft.categories || (formDraft.categories = []);
+      const i = list.indexOf(id);
+      if (i >= 0) list.splice(i, 1); else list.push(id);
+      const box = document.getElementById('createCatsChips');
+      if (box) box.innerHTML = renderCategoryChoiceChips(list, 'toggleDraftCategory');
+    }
+
+    function toggleOwnShopCategory(id) {
+      const shop = state.shops.find(s => s.id === state.activeSellerShopId && s.isOwner);
+      if (!shop) return;
+      const list = shopCategoryIds(shop).length
+        ? shopCategoryIds(shop).slice()
+        : [...new Set(state.products.filter(p => p.shopId === shop.id).map(p => p.category))].filter(c => SELLABLE_CATEGORIES.some(x => x.id === c));
+      const i = list.indexOf(id);
+      if (i >= 0) {
+        if (list.length === 1) { showToast('Gardez au moins une catégorie'); return; }
+        list.splice(i, 1);
+      } else {
+        list.push(id);
+      }
+      shop.categories = list;
+      saveState();
+      sbSyncShopCategories(shop);
+      const box = document.getElementById('dashCatsChips');
+      if (box) box.innerHTML = renderCategoryChoiceChips(list, 'toggleOwnShopCategory');
+      showToast('Enregistré');
     }
 
     function startNewShopForm() {
