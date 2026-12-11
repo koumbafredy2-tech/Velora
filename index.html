@@ -267,6 +267,28 @@
       
 
     /**
+     * Relit la date de fin d'essai fixée par Supabase pour une boutique qui vient d'être créée.
+     * Si ce numéro WhatsApp a déjà eu son essai, la date est passée : on prévient la commerçante.
+     */
+    async function sbRefreshTrial(shop) {
+      if (!shop || shop.isDemo) return;
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/shops?id=eq.${encodeURIComponent(shop.id)}&select=trial_ends_at`, { headers: sbHeaders() });
+        if (!res.ok) return;
+        const rows = await res.json();
+        if (!rows.length) return;
+        shop.trial_ends_at = rows[0].trial_ends_at || null;
+        saveState();
+        renderAll();
+        if (shop.trial_ends_at && new Date(shop.trial_ends_at) <= new Date()) {
+          showToast("Ce numéro WhatsApp a déjà profité de l'essai gratuit. Votre boutique reste gratuite avec 5 articles.");
+        }
+      } catch (e) {
+        // Silencieux
+      }
+    }
+
+    /**
      * Synchronise un article réel vers la table Supabase `articles`.
      */
     async function sbSyncProduct(prod) {
@@ -1952,7 +1974,7 @@
         ['2. Création de boutique', "La commerçante donne un nom de boutique, un numéro WhatsApp valide et son quartier. Elle s'engage à donner des informations exactes. Le nom de la boutique, le numéro WhatsApp et le quartier sont visibles par les visiteuses du site."],
         ['3. Articles publiés', "La commerçante est seule responsable des articles qu'elle publie : description, prix, photos et disponibilité. Il est interdit de publier des contrefaçons, des produits illégaux ou dangereux, ou des photos dont elle n'a pas le droit de se servir."],
         ['4. Commandes et paiement', "Velora ne vend rien et n'intervient pas dans la vente. La commande, le paiement et la livraison se font directement entre la commerçante et la cliente, sur WhatsApp. Velora ne prend aucune commission sur les ventes."],
-        ['5. Offre et tarifs', PRICING_TEXT + " Velora peut faire évoluer ses tarifs : les commerçantes seront prévenues à l'avance."],
+        ['5. Offre et tarifs', PRICING_TEXT + " L'essai gratuit de 15 jours est accordé une seule fois par numéro WhatsApp, même si la boutique est supprimée puis recréée. Velora peut faire évoluer ses tarifs : les commerçantes seront prévenues à l'avance."],
         ['6. Données', "Velora conserve les informations de la boutique et des articles pour les afficher sur le site. Le panier d'une cliente reste sur son propre téléphone. Pour faire modifier ou supprimer vos données, contactez-nous sur WhatsApp."],
         ['7. Retrait de contenu', "Velora peut retirer un article ou suspendre une boutique qui ne respecte pas ces conditions."],
         ['8. Contact', "Pour toute question : WhatsApp +241 077 69 00 88."]
@@ -2640,6 +2662,7 @@
 
           <div class="rounded-2xl bg-plum-soft border border-plum/15 px-4 py-3 text-xs sm:text-sm text-ink leading-relaxed">
             <strong class="text-plum">15 jours gratuits.</strong> ${esc(PRICING_TEXT.replace("Pendant 15 jours, publiez", "Publiez"))}
+            <span class="block mt-1 text-ink-muted">Un seul essai gratuit par numéro WhatsApp.</span>
           </div>
 
           <form onsubmit="submitCreateShop(event)" class="bg-surface rounded-3xl border border-hairline p-5 sm:p-6 space-y-5 shadow-sm">
@@ -3852,7 +3875,7 @@
       };
 
       saveState();
-      sbSyncShop(newShop);
+      sbSyncShop(newShop).then(() => sbRefreshTrial(newShop));
       showToast(newShop.certPreRegistered ? t('certSavedToast') : t('shopCreatedToast'));
       renderAll();
       window.scrollTo({ top: 0, behavior: 'smooth' });
