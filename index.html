@@ -193,6 +193,11 @@
     <div id="confirmModalBody" class="bg-surface w-full max-w-xs rounded-3xl border border-hairline shadow-editorial p-5 anim-slide-up"></div>
   </div>
 
+  <!-- ==================== MODALE : VÉRIFICATION DU NUMÉRO WHATSAPP ==================== -->
+  <div id="waVerifyModal" class="hidden fixed inset-0 z-50 bg-ink/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="closeBackdrop(event, 'waVerifyModal')">
+    <div id="waVerifyModalBody" class="bg-surface w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl border border-hairline shadow-sheet p-5 anim-slide-up"></div>
+  </div>
+
   <!-- ==================== NOTIFICATIONS TOAST ==================== -->
   <div id="toastStack" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-[90vw] max-w-xs pointer-events-none"></div>
 
@@ -911,6 +916,9 @@
     const SITE_HOST = 'velora-241.pages.dev';
     const SITE_URL = 'https://' + SITE_HOST;
     const CONTACT_WA = '241077690088';
+    // Numéro WhatsApp de Velora branché sur l'API WhatsApp Cloud (Meta), qui reçoit les codes de vérification.
+    // Format : indicatif + numéro, chiffres seulement (ex. '24162000000'). Vide = vérification désactivée.
+    const VELORA_WA_VERIFY = '';
     const PRICING_TEXT = "Pendant 15 jours, publiez autant d'articles que vous voulez, gratuitement. Ensuite, votre boutique reste gratuite avec 5 articles. Pour publier sans limite, passez au Pack Pro à 5 000 FCFA par mois. Zéro commission sur vos ventes, toujours.";
 
     function shopLink(shop) {
@@ -2717,8 +2725,15 @@
 
           <div class="rounded-2xl bg-plum-soft border border-plum/15 px-4 py-3 text-xs sm:text-sm text-ink leading-relaxed">
             <strong class="text-plum">15 jours gratuits.</strong> ${esc(PRICING_TEXT.replace("Pendant 15 jours, publiez", "Publiez"))}
-            <span class="block mt-1 text-ink-muted">Un seul essai gratuit par numéro WhatsApp.</span>
+            <span class="block mt-1 text-ink-muted">Un seul essai gratuit par numéro WhatsApp.${waVerifyEnabled() ? ' Vous confirmerez votre numéro en envoyant un code sur WhatsApp.' : ''}</span>
           </div>
+
+          ${waVerifyEnabled() ? `
+            <button type="button" onclick="openWaVerify('recover')" class="w-full text-left rounded-2xl bg-surface border border-hairline px-4 py-3 text-xs sm:text-sm text-ink hover:border-plum/40">
+              <strong class="text-plum">Vous avez déjà une boutique ?</strong>
+              Nouveau téléphone ou navigateur vidé : récupérez-la avec votre numéro WhatsApp.
+            </button>
+          ` : ''}
 
           <form onsubmit="submitCreateShop(event)" class="bg-surface rounded-3xl border border-hairline p-5 sm:p-6 space-y-5 shadow-sm">
             <div>
@@ -2893,7 +2908,9 @@
   const limitPct = Math.min(100, Math.round((myProducts.length / FREE_ARTICLE_LIMIT) * 100));
 
   let trialBannerHtml = '';
-  if (trialExpired) {
+  if (!shop.verified && !trialEnd && waVerifyEnabled()) {
+    trialBannerHtml = `<div style="background:#fffbeb;border:1px solid #f59e0b;color:#92400e;padding:12px 14px;border-radius:14px;font-size:13px;"><strong>Activez vos 15 jours gratuits :</strong> confirmez votre numéro WhatsApp en envoyant un code. <button type="button" onclick="openWaVerify('trial', '${esc(shop.id)}')" style="margin-top:8px;display:block;background:#92400e;color:#fff;border-radius:999px;padding:6px 14px;font-weight:600;">Vérifier mon numéro</button></div>`;
+  } else if (trialExpired) {
     trialBannerHtml = `<div style="background:#fef2f2;border:1px solid #ef4444;color:#991b1b;padding:12px 14px;border-radius:14px;font-size:13px;"><strong>Votre essai gratuit de 15 jours est terminé.</strong> Votre boutique reste gratuite avec 5 articles. Passez au Pack Pro (5 000 FCFA/mois) pour publier sans limite.</div>`;
   } else if (hasActiveTrial && trialDaysLeft <= 3) {
     const label = trialDaysLeft === 1 ? 'demain' : `dans ${trialDaysLeft} jours`;
@@ -3930,7 +3947,9 @@
       };
 
       saveState();
-      sbSyncShop(newShop).then(() => sbRefreshTrial(newShop));
+      sbSyncShop(newShop).then(() => sbRefreshTrial(newShop)).then(() => {
+        if (waVerifyEnabled() && !newShop.trial_ends_at) openWaVerify('trial', newShop.id);
+      });
       showToast(newShop.certPreRegistered ? t('certSavedToast') : t('shopCreatedToast'));
       renderAll();
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -4116,6 +4135,180 @@
     }
 
     // =========================================================================
+    // 22 bis. VÉRIFICATION DU NUMÉRO WHATSAPP PAR CODE
+    // La commerçante envoie le code au numéro Velora ; la base confirme qu'il vient de son numéro.
+    // mode 'trial'   : démarre l'essai de 15 jours d'une boutique.
+    // mode 'recover' : ce téléphone récupère les boutiques de ce numéro.
+    // =========================================================================
+    let waVerify = { mode: '', shopId: '', number: '', code: '', status: '', error: '', timer: null, startedAt: 0 };
+
+    function waVerifyEnabled() {
+      return !!VELORA_WA_VERIFY;
+    }
+
+    async function sbRpc(name, body) {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, {
+        method: 'POST',
+        headers: sbWriteHeaders(),
+        body: JSON.stringify(body || {})
+      });
+      const text = await res.text();
+      if (!res.ok) throw new Error(text || String(res.status));
+      return text ? JSON.parse(text) : null;
+    }
+
+    function stopWaPolling() {
+      if (waVerify.timer) clearInterval(waVerify.timer);
+      waVerify.timer = null;
+    }
+
+    function openWaVerify(mode, shopId) {
+      if (!waVerifyEnabled()) return;
+      stopWaPolling();
+      const shop = shopId ? state.shops.find(s => s.id === shopId) : null;
+      waVerify = { mode, shopId: shopId || '', number: shop ? shop.whatsapp : '', code: '', status: '', error: '', timer: null, startedAt: 0 };
+      renderWaVerify();
+      openModal('waVerifyModal');
+      if (mode === 'trial' && waVerify.number) requestWaCode();
+    }
+
+    async function requestWaCode() {
+      const input = document.getElementById('waVerifyNumber');
+      if (input) waVerify.number = input.value.trim();
+      if (!waVerify.number) return;
+      waVerify.error = '';
+      waVerify.status = 'loading';
+      renderWaVerify();
+      try {
+        waVerify.code = await sbRpc('wa_start_code', { p_whatsapp: waVerify.number });
+        waVerify.status = 'pending';
+        waVerify.startedAt = Date.now();
+        stopWaPolling();
+        waVerify.timer = setInterval(pollWaCode, 3000);
+      } catch (e) {
+        const msg = String(e.message || '');
+        waVerify.status = '';
+        waVerify.error = msg.includes('TOO_MANY') ? 'Trop de codes demandés. Réessayez dans une heure.'
+          : msg.includes('BAD_NUMBER') ? 'Ce numéro ne semble pas valable.'
+          : 'Impossible de créer le code. Vérifiez votre connexion et réessayez.';
+      }
+      renderWaVerify();
+    }
+
+    async function pollWaCode() {
+      if (!waVerify.code || waVerify.status !== 'pending') return stopWaPolling();
+      if (Date.now() - waVerify.startedAt > 15 * 60 * 1000) {
+        stopWaPolling();
+        waVerify.status = 'expired';
+        return renderWaVerify();
+      }
+      let st = '';
+      try { st = await sbRpc('wa_code_status', { p_code: waVerify.code }); } catch (e) { return; }
+      if (st === 'expired') {
+        stopWaPolling();
+        waVerify.status = 'expired';
+        return renderWaVerify();
+      }
+      if (st !== 'verified') return;
+      stopWaPolling();
+      waVerify.status = 'done';
+      renderWaVerify();
+      if (waVerify.mode === 'trial') await finishWaTrial();
+      else await finishWaRecover();
+    }
+
+    async function finishWaTrial() {
+      const shop = state.shops.find(s => s.id === waVerify.shopId);
+      try {
+        const ends = await sbRpc('wa_activate_trial', { p_shop_id: waVerify.shopId });
+        if (shop && ends) shop.trial_ends_at = ends;
+      } catch (e) { /* on relira au prochain chargement */ }
+      closeModal('waVerifyModal');
+      saveState();
+      renderAll();
+      if (shop && shop.trial_ends_at && new Date(shop.trial_ends_at) > new Date()) {
+        showToast('Numéro vérifié ! Vos 15 jours gratuits commencent.');
+      } else if (shop && shop.trial_ends_at) {
+        showToast("Numéro vérifié. Ce numéro a déjà profité de l'essai gratuit.");
+      } else {
+        showToast('Numéro vérifié.');
+      }
+    }
+
+    async function finishWaRecover() {
+      let ids = [];
+      try { ids = (await sbRpc('wa_recover_shops', {})) || []; } catch (e) { ids = []; }
+      ids = ids.map(String);
+      if (!ids.length) {
+        waVerify.status = '';
+        waVerify.error = 'Numéro vérifié, mais aucune boutique ne porte ce numéro sur Velora.';
+        return renderWaVerify();
+      }
+      await sbHydrateFromRemote();
+      ids.forEach(id => {
+        const shop = state.shops.find(s => s.id === id);
+        if (shop) shop.isOwner = true;
+        try { localStorage.setItem('velora_claimed_' + id, '1'); } catch (e) {}
+      });
+      state.activeSellerShopId = ids[0];
+      state.sellerSubView = 'dashboard';
+      saveState();
+      closeModal('waVerifyModal');
+      navigate('sell');
+      showToast(ids.length > 1 ? 'Vos boutiques sont récupérées.' : 'Votre boutique est récupérée.');
+    }
+
+    function renderWaVerify() {
+      const body = document.getElementById('waVerifyModalBody');
+      if (!body) return;
+      const title = waVerify.mode === 'recover' ? 'Récupérer ma boutique' : 'Vérifier mon numéro WhatsApp';
+      const waText = `Code Velora : ${waVerify.code}`;
+      const waHref = `https://wa.me/${VELORA_WA_VERIFY}?text=${encodeURIComponent(waText)}`;
+      let inner = '';
+
+      if (!waVerify.code || waVerify.status === 'expired') {
+        inner = `
+          <p class="text-sm text-ink-muted leading-relaxed">
+            ${waVerify.mode === 'recover'
+              ? 'Entrez le numéro WhatsApp de votre boutique. Vous enverrez ensuite un code depuis ce numéro.'
+              : 'Pour activer vos 15 jours gratuits, envoyez un code depuis le numéro WhatsApp de votre boutique.'}
+          </p>
+          ${waVerify.status === 'expired' ? '<p class="text-xs text-red-700">Le code a expiré. Demandez-en un nouveau.</p>' : ''}
+          <input id="waVerifyNumber" type="tel" value="${esc(waVerify.number)}" placeholder="+241 07 40 12 34"
+            class="w-full px-4 py-2.5 rounded-2xl bg-ivory border border-hairline text-sm focus:outline-none focus:border-plum/50" />
+          <button type="button" onclick="requestWaCode()" ${waVerify.status === 'loading' ? 'disabled' : ''}
+            class="w-full py-3 rounded-full bg-plum text-white text-sm font-semibold">
+            ${waVerify.status === 'loading' ? 'Un instant…' : 'Recevoir mon code'}
+          </button>`;
+      } else if (waVerify.status === 'done') {
+        inner = `<p class="text-sm text-ink">Numéro vérifié ✅ Un instant…</p>`;
+      } else {
+        inner = `
+          <p class="text-sm text-ink-muted leading-relaxed">
+            Envoyez ce code sur WhatsApp <strong class="text-ink">depuis le ${esc(waVerify.number)}</strong>.
+            Le message est déjà prêt, il suffit d'appuyer sur Envoyer.
+          </p>
+          <div class="text-center font-serif text-4xl font-semibold tracking-[0.3em] text-plum py-2">${esc(waVerify.code)}</div>
+          <a href="${waHref}" target="_blank" rel="noopener"
+            class="w-full py-3 rounded-full bg-whatsapp hover:bg-whatsapp-dark text-white text-sm font-semibold flex items-center justify-center gap-2">
+            ${SVG.whatsapp} Ouvrir WhatsApp et envoyer
+          </a>
+          <p class="text-xs text-ink-muted text-center">En attente de votre message… Revenez ici après l'envoi, la page se met à jour toute seule.</p>
+          <button type="button" onclick="waVerify.code=''; waVerify.status=''; stopWaPolling(); renderWaVerify();" class="w-full text-xs text-ink-muted underline">Changer de numéro</button>`;
+      }
+
+      body.innerHTML = `
+        <div class="space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="font-serif text-xl font-semibold text-ink">${esc(title)}</h2>
+            <button type="button" onclick="closeModal('waVerifyModal')" class="text-ink-muted text-sm px-2" aria-label="Fermer">✕</button>
+          </div>
+          ${waVerify.error ? `<p class="text-xs text-red-700">${esc(waVerify.error)}</p>` : ''}
+          ${inner}
+        </div>`;
+    }
+
+    // =========================================================================
     // 23. NAVIGATION, RECHERCHE & CYCLE DE VIE DES MODALES
     // =========================================================================
     function navigate(viewName) {
@@ -4177,7 +4370,8 @@
       const el = document.getElementById(id);
       if (!el) return;
       el.classList.add('hidden');
-      const modals = ['regionSheet', 'productModal', 'directBuyModal', 'cartDrawer', 'mapModal', 'publishModal', 'confirmModal'];
+      if (id === 'waVerifyModal') stopWaPolling();
+      const modals = ['regionSheet', 'productModal', 'directBuyModal', 'cartDrawer', 'mapModal', 'publishModal', 'confirmModal', 'waVerifyModal'];
       if (modals.every(mid => document.getElementById(mid).classList.contains('hidden'))) {
         document.body.style.overflow = '';
       }
@@ -4189,7 +4383,7 @@
 
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape') {
-        ['confirmModal', 'directBuyModal', 'mapModal', 'productModal', 'cartDrawer', 'publishModal', 'regionSheet'].forEach(closeModal);
+        ['waVerifyModal', 'confirmModal', 'directBuyModal', 'mapModal', 'productModal', 'cartDrawer', 'publishModal', 'regionSheet'].forEach(closeModal);
       }
     });
 
