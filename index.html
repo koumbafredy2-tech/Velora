@@ -2065,6 +2065,16 @@
               </span>
             ` : ''}
 
+            ${shop.isOwner && !isDemo ? `
+              <button
+                type="button"
+                onclick="event.stopPropagation(); openPublishModal('${shop.id}', '${prod.id}')"
+                class="absolute top-2.5 right-2.5 z-30 px-3 py-1 rounded-full bg-surface/95 border border-hairline text-[11px] font-semibold text-plum shadow-sm hover:bg-plum hover:text-ivory transition-colors"
+              >
+                Modifier
+              </button>
+            ` : ''}
+
             ${prod.sold ? `
               <div class="absolute inset-0 z-20 bg-ink/45 backdrop-blur-[1px] flex items-center justify-center">
                 <span class="px-3 py-1 rounded-full bg-surface text-ink text-[10px] font-bold uppercase tracking-widest">
