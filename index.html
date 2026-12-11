@@ -131,7 +131,7 @@
         VELORA
       </button>
 
-      <!-- Contrôles internationaux : Région & Langue -->
+      <!-- Choix de la ville -->
       <div class="flex items-center gap-1.5">
         <button
           type="button"
@@ -139,39 +139,10 @@
           class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface border border-hairline text-xs font-medium text-ink hover:border-plum/40 transition-colors max-w-[165px] sm:max-w-[235px]"
         >
           <span id="headerRegionIcon" class="text-plum shrink-0"></span>
-          <span id="headerRegionLabel" class="truncate">Monde entier</span>
+          <span id="headerRegionLabel" class="truncate">Libreville</span>
           <span id="headerChevRegion" class="text-ink-muted shrink-0"></span>
         </button>
 
-        <div class="relative">
-          <button
-            type="button"
-            onclick="toggleLangMenu(event)"
-            class="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-surface border border-hairline text-xs font-semibold tracking-wider text-plum hover:border-plum/40 transition-colors"
-            aria-label="Changer de langue"
-          >
-            <span id="headerLangLabel">FR</span>
-            <span id="headerChevLang" class="text-ink-muted"></span>
-          </button>
-
-          <div
-            id="langDropdown"
-            class="hidden absolute right-0 mt-2 w-32 bg-surface border border-hairline rounded-2xl shadow-editorial py-1.5 z-50 anim-fade-in"
-          >
-            <button type="button" onclick="setLanguage('FR')" data-lang="FR" class="w-full px-3.5 py-2 text-left text-xs flex items-center justify-between hover:bg-ivory transition-colors">
-              <span>Français</span><span class="text-[10px] font-semibold text-ink-muted">FR</span>
-            </button>
-            <button type="button" onclick="setLanguage('EN')" data-lang="EN" class="w-full px-3.5 py-2 text-left text-xs flex items-center justify-between hover:bg-ivory transition-colors">
-              <span>English</span><span class="text-[10px] font-semibold text-ink-muted">EN</span>
-            </button>
-            <button type="button" onclick="setLanguage('JA')" data-lang="JA" class="w-full px-3.5 py-2 text-left text-xs flex items-center justify-between hover:bg-ivory transition-colors">
-              <span>日本語</span><span class="text-[10px] font-semibold text-ink-muted">JA</span>
-            </button>
-            <button type="button" onclick="setLanguage('ES')" data-lang="ES" class="w-full px-3.5 py-2 text-left text-xs flex items-center justify-between hover:bg-ivory transition-colors">
-              <span>Español</span><span class="text-[10px] font-semibold text-ink-muted">ES</span>
-            </button>
-          </div>
-        </div>
       </div>
     </div>
   </header>
@@ -180,7 +151,7 @@
   <main id="appMain" class="flex-1 w-full max-w-5xl mx-auto px-4 pb-36"></main>
 
   <!-- ==================== BARRE PANIER FLOTTANTE PAR BOUTIQUE ==================== -->
-  <div id="shopFloatingBar" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-md anim-slide-up"></div>
+  <div id="shopFloatingBar" class="hidden fixed bottom-20 left-4 right-4 mx-auto z-40 max-w-md anim-slide-up"></div>
 
   <!-- ==================== NAVIGATION MOBILE BASSE ==================== -->
   <nav class="fixed bottom-0 inset-x-0 z-40 bg-surface/95 backdrop-blur-md border-t border-hairline">
@@ -360,7 +331,7 @@
               const matchedReg = REGIONS.find(r =>
                 r.country.toLowerCase() === String(row.pays || '').toLowerCase() ||
                 r.currency === row.devise
-              ) || REGIONS[1];
+              ) || REGIONS[0];
               const primary = normalizeHex(row.couleur_principale || '#831843');
               const accent = normalizeHex(row.couleur_accent || '#F472B6');
               const mapped = {
@@ -439,6 +410,16 @@
         }
       } catch (e) {
         // Silencieux si hors-ligne ou tables non encore créées
+      }
+
+      if (pendingShopSlug) {
+        applyRoute();
+        if (pendingShopSlug) {
+          pendingShopSlug = null;
+          showToast('Boutique introuvable');
+        }
+        renderAll();
+        window.scrollTo({ top: 0 });
       }
     }
 
@@ -595,7 +576,7 @@
         navCarts: 'Paniers',
         navSell: 'Vendre',
         navMyShop: 'Ma Boutique',
-        worldwide: 'Monde entier',
+        worldwide: 'Toutes les villes',
         chooseRegion: 'Choisir une région',
         searchPlaceholder: 'Perruque, crème, parfum, robe, boutique…',
         all: 'Tout',
@@ -633,7 +614,7 @@
         directBuyTitle: 'Achat direct',
         directBuySub: 'Commande immédiate de cet article uniquement (hors panier)',
         noResults: 'Aucun article trouvé',
-        viewWorld: 'Voir le monde entier',
+        viewWorld: 'Voir toutes les villes',
         emptyCarts: 'Aucun panier en cours',
         browseNow: 'Explorer les articles',
         visitBoutique: 'Visiter la boutique',
@@ -697,7 +678,6 @@
         certCancelledToast: 'Pré-inscription annulée',
         newItemTitle: 'Ajouter un article',
         uploadPhoto: 'Importer une photo',
-        demoPresets: 'Ou photo démo',
         itemTitle: 'Titre de l’article',
         itemTitlePh: 'Ex : Lace Frontal 20" Ondulée',
         price: 'Prix',
@@ -725,444 +705,12 @@
         delete: 'Supprimer',
         openMaps: 'Ouvrir dans Google Maps',
         manageShop: 'Gérer ma boutique',
-        resetDemo: 'Réinitialiser la démo',
-        resetConfirm: 'Réinitialiser toutes les données de démo ?',
-        resetDone: 'Démo réinitialisée',
         waGreeting: 'Bonjour',
         waDirectIntro: 'Je souhaite acheter directement cet article sur VELORA :',
         waCartIntro: 'Voici ma commande sur VELORA :',
         waTotal: 'Total',
         waNote: 'Note',
         waClosing: 'Est-il toujours disponible ? Merci !'
-      },
-      EN: {
-        navExplore: 'Explore',
-        navBoutiques: 'Boutiques',
-        navCarts: 'Carts',
-        navSell: 'Sell',
-        navMyShop: 'My Boutique',
-        worldwide: 'Worldwide',
-        chooseRegion: 'Choose Region',
-        searchPlaceholder: 'Wigs, creams, perfume, dress, shop…',
-        all: 'All',
-        catHair: 'Wigs & Hair',
-        catSkincare: 'Skincare & Creams',
-        catPerfume: 'Perfumes',
-        catFashion: 'Fashion',
-        catBags: 'Shoes & Bags',
-        catMakeup: 'Makeup',
-        exploreOtherShops: 'Explore other boutiques',
-        copyLink: 'Copy link',
-        seeMap: 'View on map',
-        buyDirect: 'Buy directly',
-        addToCart: 'Add to cart',
-        viewCart: 'View cart',
-        clearCart: 'Clear cart',
-        clearCartConfirm: 'Clear this cart?',
-        sendOrder: 'Order on WhatsApp',
-        sendNowWa: 'Send on WhatsApp',
-        copyMsg: 'Copy message',
-        copiedLink: 'Link copied!',
-        copiedMsg: 'Message copied!',
-        addedToast: 'Added to cart',
-        removedToast: 'Removed from cart',
-        clearedCartToast: 'Cart cleared',
-        sold: 'Sold',
-        available: 'Available',
-        markSold: 'Mark sold',
-        markAvail: 'Mark available',
-        items: 'items',
-        item: 'item',
-        total: 'Total',
-        notePlaceholder: 'Optional note (size, delivery area…)',
-        waPreviewTitle: 'WhatsApp Preview',
-        directBuyTitle: 'Direct Buy',
-        directBuySub: 'Instant single-item order (bypasses cart)',
-        noResults: 'No items found',
-        viewWorld: 'Explore worldwide',
-        emptyCarts: 'No active carts',
-        browseNow: 'Explore items',
-        visitBoutique: 'Visit boutique',
-        enterShop: 'Enter',
-        verifiedShop: 'Verified boutique',
-        demoBadge: 'Sample',
-        demoNotForSale: 'Demo boutique — not available for purchase',
-        demoCreateCta: 'Create my boutique',
-        demoToastBlocked: 'Sample item not available for purchase',
-        createShopTitle: 'Create my boutique',
-        myShopDashboard: 'My Boutique',
-        newShopBtn: 'New boutique',
-        previewShopClient: 'View my boutique (customer view)',
-        publishArticle: 'Add item',
-        shopLinkLabel: 'Shareable link',
-        shopName: 'Boutique name',
-        shopNamePh: 'e.g. Maison Awa',
-        countryRegion: 'Country & Currency',
-        city: 'City',
-        neighborhood: 'Neighborhood',
-        neighborhoodPh: 'e.g. Akanda, SoHo, Le Marais…',
-        detectGps: 'Detect my location',
-        detectingGps: 'Locating…',
-        gpsSaved: 'Location detected',
-        privacyArea: 'Neighborhood only',
-        privacyPhysical: 'Physical boutique',
-        whatsappNum: 'WhatsApp number',
-        visualTheme: 'Style & Colors',
-        customizeBtn: 'Customize',
-        customStudioTitle: 'Color Studio',
-        customThemeName: 'Custom',
-        livePreviewHeader: 'Live preview of your boutique card',
-        livePreviewBadgePrefix: 'Live preview',
-        sampleProductTitle: 'HD Lace Frontal 20" Wave',
-        sampleBuyBtn: 'Buy',
-        sampleCartBtn: '+ Cart',
-        primaryColorLbl: 'Primary color',
-        primaryColorSub: 'Banner & header',
-        accentColorLbl: 'Accent color',
-        accentColorSub: 'Buttons, badges & cart',
-        duoTitle: 'Bold duos',
-        duoBlueYellow: 'Blue & Yellow',
-        duoBlackNeon: 'Black & Neon Green',
-        duoCoralGold: 'Coral & Gold',
-        themeAppliedToast: 'Theme applied',
-        launchShopBtn: 'Create my boutique',
-        shopCreatedToast: 'Your boutique is live!',
-        certTitle: 'VELORA Certification',
-        certBadge: 'Paid option · Available at official mobile app launch',
-        certToggleLabel: 'Pre-register my boutique for certification',
-        certBen1: 'Verified badge',
-        certBen2: 'Ads & featured spotlight',
-        certBen3: 'Customer trust',
-        certStatusActive: 'Pre-registration saved for official mobile app launch.',
-        certStatusInactive: 'Paid option launching with the official mobile app.',
-        certCancelBtn: 'Cancel pre-registration',
-        certEnableBtn: 'Pre-register my boutique',
-        certSavedToast: 'Pre-registration saved',
-        certCancelledToast: 'Pre-registration cancelled',
-        newItemTitle: 'Add an item',
-        uploadPhoto: 'Upload photo',
-        demoPresets: 'Or demo photo',
-        itemTitle: 'Item title',
-        itemTitlePh: 'e.g. Silk Slip Dress',
-        price: 'Price',
-        category: 'Category',
-        shortDetail: 'Short description',
-        shortDetailPh: 'Size, shade, condition…',
-        publishBtn: 'Publish item',
-        publishedToast: 'Item published!',
-        yourArticles: 'Your items',
-        noArticlesYet: 'No items published yet',
-        freeLimitCounter: 'free',
-        unlimitedVerified: 'Unlimited · Verified',
-        limitBannerTitle: 'Free limit reached (5/5)',
-        limitBannerSub: 'Upgrade to Pro Pack / Certification for unlimited items.',
-        limitReachedTitle: '5-item free limit reached',
-        limitReachedDesc: 'Free boutiques are limited to 5 items. Upgrade to VELORA Pro Pack / Certification for unlimited listings, or remove an older item.',
-        packProBen1: 'Unlimited items',
-        packProBen2: 'Verified badge',
-        packProBen3: 'Priority spotlight',
-        upgradeToPro: 'Upgrade to Pro / Certification',
-        closeBtn: 'Manage my items',
-        deleteConfirm: 'Delete this item?',
-        cancel: 'Cancel',
-        delete: 'Delete',
-        openMaps: 'Open in Google Maps',
-        manageShop: 'Manage boutique',
-        resetDemo: 'Reset demo',
-        resetConfirm: 'Reset all demo data?',
-        resetDone: 'Demo reset',
-        waGreeting: 'Hello',
-        waDirectIntro: 'I would like to buy this item directly on VELORA:',
-        waCartIntro: 'Here is my VELORA order:',
-        waTotal: 'Total',
-        waNote: 'Note',
-        waClosing: 'Is it still available? Thank you!'
-      },
-      JA: {
-        navExplore: '探す',
-        navBoutiques: 'ショップ',
-        navCarts: 'カート',
-        navSell: '出品',
-        navMyShop: 'マイショップ',
-        worldwide: '世界中',
-        chooseRegion: '地域を選択',
-        searchPlaceholder: 'ウィッグ、クリーム、香水、ドレス…',
-        all: 'すべて',
-        catHair: 'ウィッグ',
-        catSkincare: 'スキンケア',
-        catPerfume: '香水',
-        catFashion: 'ファッション',
-        catBags: '靴・バッグ',
-        catMakeup: 'メイク',
-        exploreOtherShops: '他のショップを見る',
-        copyLink: 'リンクをコピー',
-        seeMap: '地図で見る',
-        buyDirect: '今すぐ直接購入',
-        addToCart: 'カートに追加',
-        viewCart: 'カートを見る',
-        clearCart: 'カートを空にする',
-        clearCartConfirm: 'カートを空にしますか？',
-        sendOrder: 'WhatsAppで注文',
-        sendNowWa: 'WhatsAppで送信',
-        copyMsg: 'メッセージをコピー',
-        copiedLink: 'リンクをコピーしました',
-        copiedMsg: 'コピーしました',
-        addedToast: 'カートに追加しました',
-        removedToast: 'カートから削除しました',
-        clearedCartToast: 'カートを空にしました',
-        sold: '売切れ',
-        available: '販売中',
-        markSold: '売切れにする',
-        markAvail: '販売中に戻す',
-        items: '点',
-        item: '点',
-        total: '合計',
-        notePlaceholder: 'メモ（サイズ・配送エリアなど）',
-        waPreviewTitle: 'WhatsAppプレビュー',
-        directBuyTitle: '直接購入',
-        directBuySub: 'カートを使わずこの商品のみ即注文',
-        noResults: '該当する商品がありません',
-        viewWorld: '世界中を見る',
-        emptyCarts: 'カートは空です',
-        browseNow: 'アイテムを探す',
-        visitBoutique: 'ショップを見る',
-        enterShop: '入店',
-        verifiedShop: '認証済みショップ',
-        demoBadge: '見本',
-        demoNotForSale: 'デモショップ — ご購入いただけません',
-        demoCreateCta: 'ショップを作成',
-        demoToastBlocked: '見本商品のため購入できません',
-        createShopTitle: 'ショップを作成',
-        myShopDashboard: 'マイショップ',
-        newShopBtn: '新規ショップ',
-        previewShopClient: 'ショップを表示（お客様画面）',
-        publishArticle: '商品を追加',
-        shopLinkLabel: '共有リンク',
-        shopName: 'ショップ名',
-        shopNamePh: '例：Hana Studio',
-        countryRegion: '国・通貨',
-        city: '都市',
-        neighborhood: 'エリア',
-        neighborhoodPh: '例：渋谷、表参道…',
-        detectGps: '現在地を取得',
-        detectingGps: '取得中…',
-        gpsSaved: '現在地を取得済み',
-        privacyArea: 'エリアのみ公開',
-        privacyPhysical: '実店舗あり',
-        whatsappNum: 'WhatsApp番号',
-        visualTheme: 'スタイル＆カラー',
-        customizeBtn: 'カスタム',
-        customStudioTitle: 'カラースタジオ',
-        customThemeName: 'カスタム',
-        livePreviewHeader: 'ショップのライブプレビュー',
-        livePreviewBadgePrefix: 'ライブプレビュー',
-        sampleProductTitle: 'HDウェーブウィッグ 20"',
-        sampleBuyBtn: '購入',
-        sampleCartBtn: '+ カート',
-        primaryColorLbl: 'メインカラー',
-        primaryColorSub: 'バナー・ヘッダー',
-        accentColorLbl: 'アクセントカラー',
-        accentColorSub: 'ボタン・バッジ・カート',
-        duoTitle: 'おすすめ配色',
-        duoBlueYellow: 'ブルー＆イエロー',
-        duoBlackNeon: 'ブラック＆ネオン',
-        duoCoralGold: 'コーラル＆ゴールド',
-        themeAppliedToast: 'テーマを適用しました',
-        launchShopBtn: 'ショップを作成',
-        shopCreatedToast: 'ショップが公開されました！',
-        certTitle: 'VELORA 認証',
-        certBadge: '有料オプション · 公式モバイルアプリ公開時に開始',
-        certToggleLabel: '認証に事前登録する',
-        certBen1: '認証バッジ',
-        certBen2: '広告・おすすめ掲載',
-        certBen3: 'お客様からの信頼',
-        certStatusActive: '公式モバイルアプリ公開に向けた事前登録が完了しています。',
-        certStatusInactive: '公式モバイルアプリ公開時に開始予定の有料オプション。',
-        certCancelBtn: '事前登録を解除',
-        certEnableBtn: '事前登録する',
-        certSavedToast: '事前登録を保存しました',
-        certCancelledToast: '事前登録を解除しました',
-        newItemTitle: '商品を追加',
-        uploadPhoto: '写真を選択',
-        demoPresets: 'またはデモ写真',
-        itemTitle: '商品名',
-        itemTitlePh: '例：カメリア美容液',
-        price: '価格',
-        category: 'カテゴリー',
-        shortDetail: '短い説明',
-        shortDetailPh: 'サイズ・カラーなど…',
-        publishBtn: '商品を公開',
-        publishedToast: '商品を公開しました！',
-        yourArticles: '出品中の商品',
-        noArticlesYet: 'まだ商品がありません',
-        freeLimitCounter: '無料枠',
-        unlimitedVerified: '無制限 · 認証済み',
-        limitBannerTitle: '無料枠の上限（5/5）に達しました',
-        limitBannerSub: 'プロパック / 認証で無制限に出品できます。',
-        limitReachedTitle: '無料枠（5点）の上限に達しました',
-        limitReachedDesc: '無料ショップは最大5点まで出品できます。無制限に出品するにはVELORA認証（プロパック）へアップグレードするか、既存の商品を削除してください。',
-        packProBen1: '出品数無制限',
-        packProBen2: '認証バッジ',
-        packProBen3: '優先おすすめ表示',
-        upgradeToPro: '認証 / プロパックへ進む',
-        closeBtn: '商品を管理する',
-        deleteConfirm: 'この商品を削除しますか？',
-        cancel: 'キャンセル',
-        delete: '削除',
-        openMaps: 'Googleマップで開く',
-        manageShop: 'ショップ管理',
-        resetDemo: 'デモをリセット',
-        resetConfirm: 'デモデータを初期化しますか？',
-        resetDone: 'リセットしました',
-        waGreeting: 'こんにちは',
-        waDirectIntro: 'VELORAで見たこちらの商品を直接購入したいです：',
-        waCartIntro: 'VELORAからのまとめ注文です：',
-        waTotal: '合計',
-        waNote: 'メモ',
-        waClosing: '在庫はございますか？よろしくお願いします。'
-      },
-      ES: {
-        navExplore: 'Explorar',
-        navBoutiques: 'Boutiques',
-        navCarts: 'Carritos',
-        navSell: 'Vender',
-        navMyShop: 'Mi Boutique',
-        worldwide: 'Todo el mundo',
-        chooseRegion: 'Elegir región',
-        searchPlaceholder: 'Pelucas, cremas, perfume, vestido…',
-        all: 'Todo',
-        catHair: 'Pelucas',
-        catSkincare: 'Cremas y Cuidados',
-        catPerfume: 'Perfumes',
-        catFashion: 'Moda',
-        catBags: 'Zapatos y Bolsos',
-        catMakeup: 'Maquillaje',
-        exploreOtherShops: 'Explorar otras boutiques',
-        copyLink: 'Copiar enlace',
-        seeMap: 'Ver en el mapa',
-        buyDirect: 'Comprar directamente',
-        addToCart: 'Añadir al carrito',
-        viewCart: 'Ver carrito',
-        clearCart: 'Vaciar carrito',
-        clearCartConfirm: '¿Vaciar este carrito?',
-        sendOrder: 'Pedir por WhatsApp',
-        sendNowWa: 'Enviar por WhatsApp',
-        copyMsg: 'Copiar mensaje',
-        copiedLink: '¡Enlace copiado!',
-        copiedMsg: '¡Mensaje copiado!',
-        addedToast: 'Añadido al carrito',
-        removedToast: 'Quitado del carrito',
-        clearedCartToast: 'Carrito vaciado',
-        sold: 'Vendido',
-        available: 'Disponible',
-        markSold: 'Marcar vendido',
-        markAvail: 'Disponible',
-        items: 'artículos',
-        item: 'artículo',
-        total: 'Total',
-        notePlaceholder: 'Nota opcional (talla, barrio…)',
-        waPreviewTitle: 'Vista previa WhatsApp',
-        directBuyTitle: 'Compra directa',
-        directBuySub: 'Pedido inmediato de este artículo (sin carrito)',
-        noResults: 'Sin artículos encontrados',
-        viewWorld: 'Explorar todo el mundo',
-        emptyCarts: 'Sin carritos activos',
-        browseNow: 'Explorar artículos',
-        visitBoutique: 'Visitar boutique',
-        enterShop: 'Entrar',
-        verifiedShop: 'Boutique verificada',
-        demoBadge: 'Ejemplo',
-        demoNotForSale: 'Boutique de demostración — no disponible para compra',
-        demoCreateCta: 'Crear mi boutique',
-        demoToastBlocked: 'Artículo de ejemplo no disponible para compra',
-        createShopTitle: 'Crear mi boutique',
-        myShopDashboard: 'Mi Boutique',
-        newShopBtn: 'Nueva boutique',
-        previewShopClient: 'Ver mi boutique (vista cliente)',
-        publishArticle: 'Añadir artículo',
-        shopLinkLabel: 'Enlace compartible',
-        shopName: 'Nombre de la boutique',
-        shopNamePh: 'Ej: Maison Awa',
-        countryRegion: 'País y Moneda',
-        city: 'Ciudad',
-        neighborhood: 'Barrio',
-        neighborhoodPh: 'Ej: Akanda, SoHo, Le Marais…',
-        detectGps: 'Detectar ubicación',
-        detectingGps: 'Detectando…',
-        gpsSaved: 'Ubicación detectada',
-        privacyArea: 'Solo barrio',
-        privacyPhysical: 'Tienda física',
-        whatsappNum: 'Número de WhatsApp',
-        visualTheme: 'Estilo y Colores',
-        customizeBtn: 'Personalizar',
-        customStudioTitle: 'Estudio de Colores',
-        customThemeName: 'Personalizado',
-        livePreviewHeader: 'Vista previa en vivo de tu boutique',
-        livePreviewBadgePrefix: 'Vista previa',
-        sampleProductTitle: 'Peluca HD Ondulada 20"',
-        sampleBuyBtn: 'Comprar',
-        sampleCartBtn: '+ Carrito',
-        primaryColorLbl: 'Color principal',
-        primaryColorSub: 'Banner y cabecera',
-        accentColorLbl: 'Color de acento',
-        accentColorSub: 'Botones, insignias y carrito',
-        duoTitle: 'Dúos destacados',
-        duoBlueYellow: 'Azul y Amarillo',
-        duoBlackNeon: 'Negro y Verde Neón',
-        duoCoralGold: 'Coral y Oro',
-        themeAppliedToast: 'Tema aplicado',
-        launchShopBtn: 'Crear mi boutique',
-        shopCreatedToast: '¡Tu boutique está en línea!',
-        certTitle: 'Certificación VELORA',
-        certBadge: 'Opción de pago · Disponible al lanzar la app móvil oficial',
-        certToggleLabel: 'Pre-registrar mi boutique para certificación',
-        certBen1: 'Insignia verificada',
-        certBen2: 'Publicidad y destaque',
-        certBen3: 'Confianza del cliente',
-        certStatusActive: 'Pre-registro guardado para el lanzamiento de la app móvil oficial.',
-        certStatusInactive: 'Opción de pago disponible al lanzar la app móvil oficial.',
-        certCancelBtn: 'Cancelar pre-registro',
-        certEnableBtn: 'Pre-registrar mi boutique',
-        certSavedToast: 'Pre-registro guardado',
-        certCancelledToast: 'Pre-registro cancelado',
-        newItemTitle: 'Añadir artículo',
-        uploadPhoto: 'Subir foto',
-        demoPresets: 'O foto demo',
-        itemTitle: 'Título del artículo',
-        itemTitlePh: 'Ej: Vestido Satinado',
-        price: 'Precio',
-        category: 'Categoría',
-        shortDetail: 'Descripción corta',
-        shortDetailPh: 'Talla, tono, estado…',
-        publishBtn: 'Publicar artículo',
-        publishedToast: '¡Artículo publicado!',
-        yourArticles: 'Tus artículos',
-        noArticlesYet: 'Sin artículos publicados',
-        freeLimitCounter: 'gratis',
-        unlimitedVerified: 'Ilimitado · Verificada',
-        limitBannerTitle: 'Límite gratuito alcanzado (5/5)',
-        limitBannerSub: 'Pasa al Pack Pro / Certificación para publicar sin límites.',
-        limitReachedTitle: 'Límite de 5 artículos gratis alcanzado',
-        limitReachedDesc: 'Las boutiques gratuitas tienen un límite de 5 artículos. Pasa al Pack Pro / Certificación VELORA para publicar sin límites o elimina un artículo anterior.',
-        packProBen1: 'Artículos ilimitados',
-        packProBen2: 'Insignia verificada',
-        packProBen3: 'Destaque prioritario',
-        upgradeToPro: 'Pasar al Pack Pro / Certificación',
-        closeBtn: 'Gestionar mis artículos',
-        deleteConfirm: '¿Eliminar este artículo?',
-        cancel: 'Cancelar',
-        delete: 'Eliminar',
-        openMaps: 'Abrir en Google Maps',
-        manageShop: 'Gestionar boutique',
-        resetDemo: 'Restablecer demo',
-        resetConfirm: '¿Restablecer los datos de demo?',
-        resetDone: 'Demo restablecida',
-        waGreeting: 'Hola',
-        waDirectIntro: 'Quiero comprar directamente este artículo en VELORA:',
-        waCartIntro: 'Aquí tienes mi pedido en VELORA:',
-        waTotal: 'Total',
-        waNote: 'Nota',
-        waClosing: '¿Sigue disponible? ¡Gracias!'
       }
     };
 
@@ -1177,25 +725,26 @@
     ];
 
     const REGIONS = [
-      { id: 'ALL', country: 'Monde entier', city: '', currency: 'XAF', lat: 0.4162, lng: 9.4673 },
       { id: 'GA', country: 'Gabon', city: 'Libreville', currency: 'XAF', lat: 0.4162, lng: 9.4673 },
+      { id: 'ALL', country: 'Toutes les villes', city: '', currency: 'XAF', lat: 0.4162, lng: 9.4673 },
       { id: 'FR', country: 'France', city: 'Paris', currency: 'EUR', lat: 48.8566, lng: 2.3522 },
       { id: 'CI', country: "Côte d'Ivoire", city: 'Abidjan', currency: 'XOF', lat: 5.3600, lng: -4.0083 },
       { id: 'US', country: 'USA', city: 'New York', currency: 'USD', lat: 40.7233, lng: -74.0030 },
       { id: 'JP', country: 'Japan', city: 'Tokyo', currency: 'JPY', lat: 35.6580, lng: 139.7016 }
     ];
 
+    // Visuels neutres (aucune photo de marque) : dessin VELORA + catégorie
     const DEMO_PRESETS = [
-      { cat: 'hair', url: 'https://images.unsplash.com/photo-1580618672591-eb180b1a973f?auto=format&fit=crop&w=640&q=80' },
-      { cat: 'skincare', url: 'https://images.unsplash.com/photo-1608248597279-f99d160bfcbc?auto=format&fit=crop&w=640&q=80' },
-      { cat: 'perfume', url: 'https://images.unsplash.com/photo-1594035910387-fea47794261f?auto=format&fit=crop&w=640&q=80' },
-      { cat: 'fashion', url: 'https://images.unsplash.com/photo-1595777457583-95e059d581b8?auto=format&fit=crop&w=640&q=80' },
-      { cat: 'bags', url: 'https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=640&q=80' },
-      { cat: 'makeup', url: 'https://images.unsplash.com/photo-1586495777744-4413f21062fa?auto=format&fit=crop&w=640&q=80' }
+      { cat: 'hair', url: '' },
+      { cat: 'skincare', url: '' },
+      { cat: 'perfume', url: '' },
+      { cat: 'fashion', url: '' },
+      { cat: 'bags', url: '' },
+      { cat: 'makeup', url: '' }
     ];
 
     // =========================================================================
-    // 5. BOUTIQUES DE DÉMONSTRATION (7, isDemo: true) & ARTICLES CURATÉS (20)
+    // 5. BOUTIQUES DE DÉMONSTRATION (Libreville, isDemo: true) & ARTICLES D'EXEMPLE
     // =========================================================================
     const DEFAULT_SHOPS = [
       {
@@ -1214,7 +763,7 @@
         primaryEnd: '#BE185D',
         accentColor: '#F472B6',
         surfaceColor: '#FDF2F8',
-        avatar: 'https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?auto=format&fit=crop&w=300&q=80',
+        avatar: '',
         tagline: 'Perruques HD & Mèches Naturelles',
         coords: { lat: 0.5126, lng: 9.3941 },
         verified: true,
@@ -1238,7 +787,7 @@
         primaryEnd: '#C69749',
         accentColor: '#E8C574',
         surfaceColor: '#FCF8EE',
-        avatar: 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=300&q=80',
+        avatar: '',
         tagline: 'Mode Chic, Sacs & Talons',
         coords: { lat: 0.4162, lng: 9.4426 },
         verified: true,
@@ -1262,105 +811,9 @@
         primaryEnd: '#5B21B6',
         accentColor: '#C084FC',
         surfaceColor: '#F5F3FF',
-        avatar: 'https://images.unsplash.com/photo-1529626455594-4ff0802cfb7e?auto=format&fit=crop&w=300&q=80',
+        avatar: '',
         tagline: 'Soins Éclat, Parfums & Maquillage',
         coords: { lat: 0.3768, lng: 9.4589 },
-        verified: true,
-        certPreRegistered: false,
-        isOwner: false,
-        isDemo: true
-      },
-      {
-        id: 'shop-solene',
-        name: 'Maison Solène',
-        slug: 'maison-solene',
-        regionId: 'FR',
-        country: 'France',
-        city: 'Paris',
-        district: 'Le Marais',
-        privacy: 'physical',
-        whatsapp: '+33612345678',
-        currency: 'EUR',
-        themeId: 'ivoryAtelier',
-        primaryColor: '#1C1917',
-        primaryEnd: '#44403C',
-        accentColor: '#D4AF37',
-        surfaceColor: '#F5F5F4',
-        avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&q=80',
-        tagline: 'Couture Parisienne & Parfums',
-        coords: { lat: 48.8575, lng: 2.3584 },
-        verified: true,
-        certPreRegistered: false,
-        isOwner: false,
-        isDemo: true
-      },
-      {
-        id: 'shop-ebene',
-        name: 'Ébène Chic',
-        slug: 'ebene-chic',
-        regionId: 'CI',
-        country: "Côte d'Ivoire",
-        city: 'Abidjan',
-        district: 'Cocody',
-        privacy: 'physical',
-        whatsapp: '+2250708112233',
-        currency: 'XOF',
-        themeId: 'custom',
-        primaryColor: '#059669',
-        primaryEnd: '#047857',
-        accentColor: '#FACC15',
-        surfaceColor: '#ECFDF5',
-        avatar: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=300&q=80',
-        tagline: 'Perruques, Soins & Accessoires',
-        coords: { lat: 5.3599, lng: -3.9685 },
-        verified: true,
-        certPreRegistered: false,
-        isOwner: false,
-        isDemo: true
-      },
-      {
-        id: 'shop-hana',
-        name: 'Hana Silk',
-        slug: 'hana-silk',
-        regionId: 'JP',
-        country: 'Japan',
-        city: 'Tokyo',
-        district: 'Shibuya',
-        privacy: 'area',
-        whatsapp: '+819012345678',
-        currency: 'JPY',
-        themeId: 'custom',
-        primaryColor: '#111827',
-        primaryEnd: '#374151',
-        accentColor: '#F97316',
-        surfaceColor: '#FFF7ED',
-        avatar: 'https://images.unsplash.com/photo-1514315384763-ba401779410f?auto=format&fit=crop&w=300&q=80',
-        tagline: 'Soins Botaniques & Parfums Doux',
-        coords: { lat: 35.6580, lng: 139.7016 },
-        verified: true,
-        certPreRegistered: false,
-        isOwner: false,
-        isDemo: true
-      },
-      {
-        id: 'shop-bloom',
-        name: 'Velvet Bloom',
-        slug: 'velvet-bloom',
-        regionId: 'US',
-        country: 'USA',
-        city: 'New York',
-        district: 'SoHo',
-        privacy: 'physical',
-        whatsapp: '+12125550194',
-        currency: 'USD',
-        themeId: 'custom',
-        primaryColor: '#1D4ED8',
-        primaryEnd: '#1E40AF',
-        accentColor: '#FACC15',
-        surfaceColor: '#EFF6FF',
-        avatar: 'https://images.unsplash.com/photo-1488426862026-3ee34a7d66df?auto=format&fit=crop&w=300&q=80',
-        tagline: 'Silk Dresses, Bags & Glow',
-        coords: { lat: 40.7233, lng: -74.0030 },
         verified: true,
         certPreRegistered: false,
         isOwner: false,
@@ -1371,26 +824,15 @@
     const DEFAULT_DEMO_IDS = new Set(DEFAULT_SHOPS.map(s => s.id));
 
     const DEFAULT_PRODUCTS = [
-      { id: 'p-1', shopId: 'shop-kenza', title: 'Perruque Lace Frontal HD 20" Ondulée', price: 85000, category: 'hair', detail: '100% Cheveux Humains · Densité 180% · Tulle HD', image: 'https://images.unsplash.com/photo-1580618672591-eb180b1a973f?auto=format&fit=crop&w=640&q=80', sold: false },
-      { id: 'p-2', shopId: 'shop-kenza', title: 'Mèches Brésiliennes Lisses 18" (x3)', price: 56000, category: 'hair', detail: 'Double trame soyeuse · Sans perte', image: 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=640&q=80', sold: false },
-      { id: 'p-3', shopId: 'shop-kenza', title: 'Sérum Soie & Argan Capillaire', price: 14500, category: 'skincare', detail: '100 ml · Brillance et protection thermique', image: 'https://images.unsplash.com/photo-1620916566398-39f1143ab7be?auto=format&fit=crop&w=640&q=80', sold: false },
-      { id: 'p-4', shopId: 'shop-perle', title: 'Sac Bandoulière Cuir Champagne', price: 29500, category: 'bags', detail: 'Cuir grainé · Fermoir doré signature', image: 'https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=640&q=80', sold: false },
-      { id: 'p-5', shopId: 'shop-perle', title: 'Sandales Talons Or (37–40)', price: 24000, category: 'bags', detail: 'Talon carré stable 7 cm · Confort soirée', image: 'https://images.unsplash.com/photo-1543163521-1bf539c55dd2?auto=format&fit=crop&w=640&q=80', sold: false },
-      { id: 'p-6', shopId: 'shop-perle', title: 'Robe Satinée Bois de Rose', price: 28000, category: 'fashion', detail: 'Tailles S, M, L · Coupe fluide élégante', image: 'https://images.unsplash.com/photo-1595777457583-95e059d581b8?auto=format&fit=crop&w=640&q=80', sold: false },
-      { id: 'p-7', shopId: 'shop-noor', title: 'Crème Fouettée Karité & Vanille', price: 12500, category: 'skincare', detail: '250 ml · Hydratation satinée 24h', image: 'https://images.unsplash.com/photo-1608248597279-f99d160bfcbc?auto=format&fit=crop&w=640&q=80', sold: false },
-      { id: 'p-8', shopId: 'shop-noor', title: 'Extrait Velours d’Oud & Rose', price: 35000, category: 'perfume', detail: '100 ml · Sillage ambré longue tenue', image: 'https://images.unsplash.com/photo-1594035910387-fea47794261f?auto=format&fit=crop&w=640&q=80', sold: false },
-      { id: 'p-9', shopId: 'shop-noor', title: 'Coffret Rouge à Lèvres Mat Velours', price: 16500, category: 'makeup', detail: '3 teintes nude & bordeaux · Sans transfert', image: 'https://images.unsplash.com/photo-1586495777744-4413f21062fa?auto=format&fit=crop&w=640&q=80', sold: false },
-      { id: 'p-10', shopId: 'shop-solene', title: 'Tailleur Fluide Crème Atelier', price: 195, category: 'fashion', detail: 'Lin & viscose · Tailles S, M, L', image: 'https://images.unsplash.com/photo-1539008835657-9e8e9680c956?auto=format&fit=crop&w=640&q=80', sold: false },
-      { id: 'p-11', shopId: 'shop-solene', title: 'Eau de Parfum Rose Poudrée', price: 112, category: 'perfume', detail: '75 ml · Rose de Damas & Iris blanc', image: 'https://images.unsplash.com/photo-1588405748880-12d1d2a59f75?auto=format&fit=crop&w=640&q=80', sold: false },
-      { id: 'p-12', shopId: 'shop-solene', title: 'Palette Yeux Or & Nude', price: 48, category: 'makeup', detail: '12 fards mats et nacrés haute pigmentation', image: 'https://images.unsplash.com/photo-1512496015851-a90fb38ba796?auto=format&fit=crop&w=640&q=80', sold: false },
-      { id: 'p-13', shopId: 'shop-ebene', title: 'Perruque Bob Carré Lisse 12"', price: 65000, category: 'hair', detail: 'Closure 5x5 HD · Prête à porter', image: 'https://images.unsplash.com/photo-1519699047748-de8e457a634e?auto=format&fit=crop&w=640&q=80', sold: false },
-      { id: 'p-14', shopId: 'shop-ebene', title: 'Robe Soie Drapée Prune', price: 42000, category: 'fashion', detail: 'Tailles S, M, L · Finition couture', image: 'https://images.unsplash.com/photo-1566174053879-31528523f8ae?auto=format&fit=crop&w=640&q=80', sold: false },
-      { id: 'p-15', shopId: 'shop-ebene', title: 'Huile Sèche Pailletée Or', price: 15500, category: 'skincare', detail: '100 ml · Éclat lumineux instantané', image: 'https://images.unsplash.com/photo-1611930022073-b7a4ba5fcccd?auto=format&fit=crop&w=640&q=80', sold: false },
-      { id: 'p-16', shopId: 'shop-hana', title: 'Sérum Essence de Camélia', price: 8900, category: 'skincare', detail: '50 ml · Huile de Tsubaki pressée à froid', image: 'https://images.unsplash.com/photo-1556228720-195a672e8a03?auto=format&fit=crop&w=640&q=80', sold: false },
-      { id: 'p-17', shopId: 'shop-hana', title: 'Eau de Parfum Thé Blanc & Hinoki', price: 13800, category: 'perfume', detail: '50 ml · Sillage frais et apaisant', image: 'https://images.unsplash.com/photo-1563170351-be82bc888aa4?auto=format&fit=crop&w=640&q=80', sold: false },
-      { id: 'p-18', shopId: 'shop-bloom', title: 'Silk Slip Dress — Ivory', price: 168, category: 'fashion', detail: '100% Mulberry Silk · XS to L', image: 'https://images.unsplash.com/photo-1515372039744-b8f02a3ae446?auto=format&fit=crop&w=640&q=80', sold: false },
-      { id: 'p-19', shopId: 'shop-bloom', title: 'Mini Leather Tote — Sand', price: 215, category: 'bags', detail: 'Structured calfskin · Gold hardware', image: 'https://images.unsplash.com/photo-1591561954557-26941169b49e?auto=format&fit=crop&w=640&q=80', sold: false },
-      { id: 'p-20', shopId: 'shop-bloom', title: 'Glow Serum Tint SPF30', price: 46, category: 'makeup', detail: 'Radiant dewy finish · 8 shades', image: 'https://images.unsplash.com/photo-1596462502278-27bfdc403348?auto=format&fit=crop&w=640&q=80', sold: false }
+      { id: 'p-1', shopId: 'shop-kenza', title: 'Perruque Lace Frontal HD 20" Ondulée', price: 85000, category: 'hair', detail: '100% Cheveux Humains · Densité 180% · Tulle HD', image: '', sold: false },
+      { id: 'p-2', shopId: 'shop-kenza', title: 'Mèches Brésiliennes Lisses 18" (x3)', price: 56000, category: 'hair', detail: 'Double trame soyeuse · Sans perte', image: '', sold: false },
+      { id: 'p-3', shopId: 'shop-kenza', title: 'Sérum Soie & Argan Capillaire', price: 14500, category: 'skincare', detail: '100 ml · Brillance et protection thermique', image: '', sold: false },
+      { id: 'p-4', shopId: 'shop-perle', title: 'Sac Bandoulière Cuir Champagne', price: 29500, category: 'bags', detail: 'Cuir grainé · Fermoir doré signature', image: '', sold: false },
+      { id: 'p-5', shopId: 'shop-perle', title: 'Sandales Talons Or (37–40)', price: 24000, category: 'bags', detail: 'Talon carré stable 7 cm · Confort soirée', image: '', sold: false },
+      { id: 'p-6', shopId: 'shop-perle', title: 'Robe Satinée Bois de Rose', price: 28000, category: 'fashion', detail: 'Tailles S, M, L · Coupe fluide élégante', image: '', sold: false },
+      { id: 'p-7', shopId: 'shop-noor', title: 'Crème Fouettée Karité & Vanille', price: 12500, category: 'skincare', detail: '250 ml · Hydratation satinée 24h', image: '', sold: false },
+      { id: 'p-8', shopId: 'shop-noor', title: 'Extrait Velours d’Oud & Rose', price: 35000, category: 'perfume', detail: '100 ml · Sillage ambré longue tenue', image: '', sold: false },
+      { id: 'p-9', shopId: 'shop-noor', title: 'Coffret Rouge à Lèvres Mat Velours', price: 16500, category: 'makeup', detail: '3 teintes nude & bordeaux · Sans transfert', image: '', sold: false }
     ];
 
     // =========================================================================
@@ -1398,10 +840,87 @@
     // =========================================================================
     const STORAGE_KEY = 'velora_v4_live_themes';
 
+    // Adresse publique du site et lien de chaque boutique : velora-241.pages.dev/b/nom
+    const SITE_HOST = 'velora-241.pages.dev';
+    const SITE_URL = 'https://' + SITE_HOST;
+    const CONTACT_WA = '241077690088';
+    const PRICING_TEXT = "Pendant 15 jours, publiez autant d'articles que vous voulez, gratuitement. Ensuite, votre boutique reste gratuite avec 5 articles. Pour publier sans limite, passez au Pack Pro à 5 000 FCFA par mois. Zéro commission sur vos ventes, toujours.";
+
+    function shopLink(shop) {
+      return `${SITE_URL}/b/${encodeURIComponent(shop.slug)}`;
+    }
+    function shopLinkShort(shop) {
+      return `${SITE_HOST}/b/${shop.slug}`;
+    }
+    function shareShopOnWhatsApp(shopId) {
+      const shop = state.shops.find(s => s.id === shopId);
+      if (!shop) return;
+      const text = `Découvrez la boutique ${shop.name} sur Velora 🛍️\nCommandez directement sur WhatsApp :\n${shopLink(shop)}`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
+    }
+
+    // ---------- Adresses des pages (/b/nom, /a-propos, /conditions) ----------
+    let pendingShopSlug = null;
+
+    function readRoute() {
+      const path = location.pathname.replace(/\/+$/, '') || '/';
+      const m = path.match(/^\/b\/([^\/]+)$/);
+      const qs = new URLSearchParams(location.search).get('b');
+      const slug = m ? decodeURIComponent(m[1]) : qs;
+      if (slug) return { view: 'shop', slug: slug.toLowerCase() };
+      if (path === '/a-propos') return { view: 'about' };
+      if (path === '/conditions') return { view: 'terms' };
+      return { view: 'explore' };
+    }
+
+    function applyRoute() {
+      const r = readRoute();
+      pendingShopSlug = null;
+      if (r.view === 'shop') {
+        const shop = state.shops.find(s => String(s.slug || '').toLowerCase() === r.slug);
+        if (shop) {
+          state.view = 'shop';
+          state.activeShopId = shop.id;
+          state.shopCategory = 'all';
+        } else {
+          // La boutique n'est peut-être pas encore chargée depuis le serveur
+          pendingShopSlug = r.slug;
+          state.view = 'explore';
+          state.activeShopId = null;
+        }
+      } else {
+        state.view = r.view;
+        state.activeShopId = null;
+      }
+    }
+
+    function pathForView() {
+      if (state.view === 'shop' && state.activeShopId) {
+        const shop = state.shops.find(s => s.id === state.activeShopId);
+        if (shop) return '/b/' + encodeURIComponent(shop.slug);
+      }
+      if (state.view === 'about') return '/a-propos';
+      if (state.view === 'terms') return '/conditions';
+      return '/';
+    }
+
+    function syncUrl() {
+      if (pendingShopSlug) return;
+      const target = pathForView();
+      if (location.pathname !== target || location.search) {
+        try { history.pushState(null, '', target); } catch (e) {}
+      }
+    }
+
+    window.addEventListener('popstate', () => {
+      applyRoute();
+      renderAll();
+    });
+
     function createInitialState() {
       return {
         lang: 'FR',
-        regionId: 'ALL',
+        regionId: 'GA',
         view: 'explore',
         activeShopId: null,
         sellerSubView: 'auto',
@@ -1438,23 +957,31 @@
     };
 
     let dashStudio = { customOpen: false };
-    let publishPhotoUrl = DEMO_PRESETS[0].url;
+    let publishPhotoUrl = '';
+    let editingProductId = null;
 
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return;
         const saved = JSON.parse(raw);
-        if (saved.lang && I18N[saved.lang]) state.lang = saved.lang;
-        if (saved.regionId) state.regionId = saved.regionId;
+        // Libreville par défaut : l'ancien réglage « Monde entier » n'est plus repris
+        if (saved.regionId && saved.regionId !== 'ALL' && REGIONS.some(r => r.id === saved.regionId)) state.regionId = saved.regionId;
         if (Array.isArray(saved.shops) && saved.shops.length > 0) {
-          // Garantir que le drapeau isDemo est correctement défini même pour les sauvegardes précédentes
-          state.shops = saved.shops.map(s => ({
-            ...s,
-            isDemo: typeof s.isDemo === 'boolean' ? s.isDemo : (!s.isOwner && DEFAULT_DEMO_IDS.has(s.id))
-          }));
+          // Les boutiques de démo viennent toujours du code (jamais de l'ancienne sauvegarde),
+          // pour ne plus afficher d'anciennes photos ou boutiques retirées.
+          const realSaved = saved.shops
+            .map(s => ({ ...s, isDemo: typeof s.isDemo === 'boolean' ? s.isDemo : (!s.isOwner && DEFAULT_DEMO_IDS.has(s.id)) }))
+            .filter(s => !s.isDemo || s.isOwner);
+          state.shops = [...realSaved, ...state.shops.filter(s => s.isDemo)];
         }
-        if (Array.isArray(saved.products) && saved.products.length > 0) state.products = saved.products;
+        if (Array.isArray(saved.products) && saved.products.length > 0) {
+          const realIds = new Set(state.shops.filter(s => !s.isDemo).map(s => String(s.id)));
+          state.products = [
+            ...saved.products.filter(p => realIds.has(String(p.shopId))),
+            ...state.products.filter(p => !realIds.has(String(p.shopId)))
+          ];
+        }
         if (saved.carts && typeof saved.carts === 'object') {
           // Nettoyer tout éventuel panier provenant d'une boutique de démonstration
           const cleanCarts = {};
@@ -2261,15 +1788,7 @@
     function renderHeader() {
       document.getElementById('headerRegionIcon').innerHTML = state.regionId === 'ALL' ? SVG.globe : SVG.pin;
       document.getElementById('headerRegionLabel').textContent = regionLabel(state.regionId);
-      document.getElementById('headerLangLabel').textContent = state.lang;
       document.getElementById('headerChevRegion').innerHTML = SVG.chevDown;
-      document.getElementById('headerChevLang').innerHTML = SVG.chevDown;
-
-      document.querySelectorAll('[data-lang]').forEach(btn => {
-        const active = btn.getAttribute('data-lang') === state.lang;
-        btn.classList.toggle('text-plum', active);
-        btn.classList.toggle('font-semibold', active);
-      });
     }
 
     function renderBottomNav() {
@@ -2362,6 +1881,96 @@
       else if (state.view === 'shop') main.innerHTML = renderShopView();
       else if (state.view === 'carts') main.innerHTML = renderCartsView();
       else if (state.view === 'sell') main.innerHTML = renderSellView();
+      else if (state.view === 'about') main.innerHTML = renderAboutView();
+      else if (state.view === 'terms') main.innerHTML = renderTermsView();
+      main.innerHTML += renderFooter();
+      syncUrl();
+    }
+
+    function renderFooter() {
+      return `
+        <footer class="mt-10 pt-5 border-t border-hairline text-center space-y-2">
+          <div class="flex items-center justify-center gap-4 text-xs font-medium">
+            <button type="button" onclick="navigate('about')" class="text-ink-muted hover:text-plum">À propos & contact</button>
+            <span class="text-hairline">·</span>
+            <button type="button" onclick="navigate('terms')" class="text-ink-muted hover:text-plum">Conditions d'utilisation</button>
+          </div>
+          <p class="text-[11px] text-ink-muted/80">VELORA · Libreville, Gabon</p>
+        </footer>
+      `;
+    }
+
+    function renderAboutView() {
+      return `
+        <div class="pt-5 max-w-xl mx-auto space-y-5 anim-fade-in">
+          <h1 class="font-serif text-3xl font-semibold text-ink">À propos de Velora</h1>
+
+          <section class="bg-surface rounded-3xl border border-hairline p-5 space-y-3 shadow-sm text-sm text-ink leading-relaxed">
+            <p>Velora aide les commerçantes de Libreville (mode, beauté, accessoires) à avoir leur propre boutique en ligne, simplement, depuis leur téléphone.</p>
+            <p>Vos clientes voient vos articles, remplissent leur panier, et la commande vous arrive directement sur WhatsApp. Le paiement se fait entre vous et votre cliente, comme d'habitude.</p>
+          </section>
+
+          <section class="bg-surface rounded-3xl border border-hairline p-5 space-y-3 shadow-sm">
+            <h2 class="font-serif text-2xl font-semibold text-ink">Comment ça marche</h2>
+            <ol class="space-y-2 text-sm text-ink list-decimal pl-5">
+              <li>Créez votre boutique avec votre nom et votre numéro WhatsApp.</li>
+              <li>Publiez vos articles avec une photo et un prix.</li>
+              <li>Partagez votre lien à vos clientes (statut WhatsApp, groupes, Facebook…).</li>
+              <li>Recevez les commandes sur WhatsApp.</li>
+            </ol>
+          </section>
+
+          <section id="tarifs" class="bg-surface rounded-3xl border border-hairline p-5 space-y-3 shadow-sm">
+            <h2 class="font-serif text-2xl font-semibold text-ink">Combien ça coûte ?</h2>
+            <p class="text-sm text-ink leading-relaxed">${esc(PRICING_TEXT)}</p>
+          </section>
+
+          <section class="bg-surface rounded-3xl border border-hairline p-5 space-y-3 shadow-sm">
+            <h2 class="font-serif text-2xl font-semibold text-ink">Contact</h2>
+            <p class="text-sm text-ink leading-relaxed">Une question ? Besoin d'aide pour publier vos premiers articles ? Écrivez-nous sur WhatsApp, on vous aide.</p>
+            <a
+              href="https://wa.me/${CONTACT_WA}?text=${encodeURIComponent('Bonjour, j’ai une question sur Velora.')}"
+              target="_blank"
+              rel="noopener"
+              class="w-full py-3 rounded-full bg-[#25D366] text-white text-sm font-semibold flex items-center justify-center gap-2"
+            >
+              ${SVG.whatsapp}
+              <span>Nous écrire sur WhatsApp</span>
+            </a>
+          </section>
+
+          <button type="button" onclick="navigate('sell')" class="w-full py-3.5 rounded-full bg-plum hover:bg-plum-hover text-ivory text-sm font-semibold shadow-editorial transition-colors">
+            Créer ma boutique gratuite
+          </button>
+        </div>
+      `;
+    }
+
+    function renderTermsView() {
+      const sections = [
+        ['1. Objet', "Velora est un service qui permet à des commerçantes de présenter leurs articles dans une boutique en ligne et de recevoir les commandes de leurs clientes sur WhatsApp. En utilisant Velora, vous acceptez ces conditions."],
+        ['2. Création de boutique', "La commerçante donne un nom de boutique, un numéro WhatsApp valide et son quartier. Elle s'engage à donner des informations exactes. Le nom de la boutique, le numéro WhatsApp et le quartier sont visibles par les visiteuses du site."],
+        ['3. Articles publiés', "La commerçante est seule responsable des articles qu'elle publie : description, prix, photos et disponibilité. Il est interdit de publier des contrefaçons, des produits illégaux ou dangereux, ou des photos dont elle n'a pas le droit de se servir."],
+        ['4. Commandes et paiement', "Velora ne vend rien et n'intervient pas dans la vente. La commande, le paiement et la livraison se font directement entre la commerçante et la cliente, sur WhatsApp. Velora ne prend aucune commission sur les ventes."],
+        ['5. Offre et tarifs', PRICING_TEXT + " Velora peut faire évoluer ses tarifs : les commerçantes seront prévenues à l'avance."],
+        ['6. Données', "Velora conserve les informations de la boutique et des articles pour les afficher sur le site. Le panier d'une cliente reste sur son propre téléphone. Pour faire modifier ou supprimer vos données, contactez-nous sur WhatsApp."],
+        ['7. Retrait de contenu', "Velora peut retirer un article ou suspendre une boutique qui ne respecte pas ces conditions."],
+        ['8. Contact', "Pour toute question : WhatsApp +241 077 69 00 88."]
+      ];
+      return `
+        <div class="pt-5 max-w-xl mx-auto space-y-5 anim-fade-in">
+          <h1 class="font-serif text-3xl font-semibold text-ink">Conditions d'utilisation</h1>
+          <p class="text-xs text-ink-muted">Dernière mise à jour : décembre 2026</p>
+          <section class="bg-surface rounded-3xl border border-hairline p-5 space-y-4 shadow-sm">
+            ${sections.map(([title, body]) => `
+              <div class="space-y-1">
+                <h2 class="text-sm font-semibold text-ink">${esc(title)}</h2>
+                <p class="text-sm text-ink-muted leading-relaxed">${esc(body)}</p>
+              </div>
+            `).join('')}
+          </section>
+        </div>
+      `;
     }
 
     // =========================================================================
@@ -2489,6 +2098,20 @@
 
       return `
         <div class="pt-4 space-y-4 anim-fade-in">
+          <section class="rounded-[28px] bg-gradient-to-br from-plum to-[#5B1A44] text-ivory p-5 sm:p-7 space-y-3 shadow-editorial">
+            <span class="block text-[10px] uppercase tracking-widest font-semibold text-champagne">Pour les commerçantes de Libreville</span>
+            <h1 class="font-serif text-3xl sm:text-4xl font-semibold leading-tight">Votre boutique en ligne, vos commandes sur WhatsApp</h1>
+            <p class="text-sm opacity-90 leading-relaxed">Mode, beauté, accessoires : publiez vos articles en quelques minutes et partagez votre lien à vos clientes. 15 jours gratuits, zéro commission.</p>
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button type="button" onclick="navigate('sell')" class="px-5 py-2.5 rounded-full bg-ivory text-plum text-sm font-semibold hover:opacity-90 transition-opacity">
+                Créer ma boutique gratuite
+              </button>
+              <button type="button" onclick="navigate('about')" class="px-4 py-2.5 rounded-full border border-ivory/40 text-ivory text-sm font-medium hover:bg-ivory/10 transition-colors">
+                Combien ça coûte ?
+              </button>
+            </div>
+          </section>
+
           <div class="relative">
             <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-muted pointer-events-none">${SVG.search}</span>
             <input
@@ -2507,7 +2130,7 @@
           </div>
 
           <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar -mx-4 px-4">
-            ${REGIONS.map(r => {
+            ${REGIONS.filter(r => r.id === 'GA' || r.id === 'ALL' || r.id === state.regionId || getActiveShops().some(sh => sh.regionId === r.id)).map(r => {
               const active = state.regionId === r.id;
               return `
                 <button
@@ -2703,7 +2326,7 @@
       const visibleProducts = state.shopCategory === 'all'
         ? allShopProducts
         : allShopProducts.filter(p => p.category === state.shopCategory);
-      const shareUrl = `velora.shop/b/${shop.slug}`;
+      const shareUrl = shopLink(shop);
 
       return `
         <div class="pt-3 space-y-5 anim-fade-in">
@@ -2719,7 +2342,7 @@
 
             <button
               type="button"
-              onclick="copyText('https://${esc(shareUrl)}', '${esc(t('copiedLink'))}')"
+              onclick="copyText('${esc(shareUrl)}', '${esc(t('copiedLink'))}')"
               style="border-color: ${th.surfaceBorder}; color: ${th.primary}; background-color: ${th.surface};"
               class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border text-xs font-semibold hover:opacity-85 transition-opacity"
             >
@@ -2727,6 +2350,15 @@
               <span>${esc(t('copyLink'))}</span>
             </button>
           </div>
+
+          <button
+            type="button"
+            onclick="shareShopOnWhatsApp('${shop.id}')"
+            class="w-full py-2.5 rounded-full bg-[#25D366] text-white text-xs font-semibold flex items-center justify-center gap-2 hover:opacity-95 transition-opacity"
+          >
+            ${SVG.whatsapp}
+            <span>Partager cette boutique sur WhatsApp</span>
+          </button>
 
           ${shop.isDemo ? `
             <div class="rounded-2xl bg-gradient-to-r from-champagne-light via-[#FDF9F2] to-plum-soft border border-champagne-border px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
@@ -2767,7 +2399,7 @@
               </div>
 
               <p style="opacity: 0.84;" class="mt-1 text-xs sm:text-sm tracking-wide">
-                ${esc(shop.tagline || `velora.shop/b/${shop.slug}`)}
+                ${esc(shop.tagline || shopLinkShort(shop))}
               </p>
 
               <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
@@ -2992,7 +2624,7 @@
     }
 
     function renderCreateShopForm(hasExistingShop) {
-      const r = REGIONS.find(x => x.id === formDraft.regionId) || REGIONS[1];
+      const r = REGIONS.find(x => x.id === formDraft.regionId) || REGIONS[0];
       const previewLoc = [formDraft.district, formDraft.city].filter(Boolean).join(' · ') || r.city;
 
       return `
@@ -3004,6 +2636,10 @@
                 ${esc(t('myShopDashboard'))}
               </button>
             ` : ''}
+          </div>
+
+          <div class="rounded-2xl bg-plum-soft border border-plum/15 px-4 py-3 text-xs sm:text-sm text-ink leading-relaxed">
+            <strong class="text-plum">15 jours gratuits.</strong> ${esc(PRICING_TEXT.replace("Pendant 15 jours, publiez", "Publiez"))}
           </div>
 
           <form onsubmit="submitCreateShop(event)" class="bg-surface rounded-3xl border border-hairline p-5 sm:p-6 space-y-5 shadow-sm">
@@ -3021,7 +2657,7 @@
               />
               <div class="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-plum-soft text-plum text-[11px] font-medium">
                 ${SVG.link}
-                <span id="liveShopSlug">velora.shop/b/${esc(slugify(formDraft.name))}</span>
+                <span id="liveShopSlug">${esc(SITE_HOST)}/b/${esc(slugify(formDraft.name))}</span>
               </div>
             </div>
 
@@ -3167,7 +2803,7 @@
 
     function renderSellerDashboard(shop, allOwned) {
       const th = resolveTheme(shop);
-      const shareUrl = `velora.shop/b/${shop.slug}`;
+      const shareUrl = shopLink(shop);
       const myProducts = state.products.filter(p => p.shopId === shop.id);
      const trialEnd = shop.trial_ends_at ? new Date(shop.trial_ends_at) : null;
   const trialDiffMs = trialEnd ? (trialEnd - new Date()) : 0;
@@ -3180,7 +2816,7 @@
 
   let trialBannerHtml = '';
   if (trialExpired) {
-    trialBannerHtml = `<div style="background:#fef2f2;border:1px solid #ef4444;color:#991b1b;padding:12px 14px;border-radius:14px;font-size:13px;"><strong>Votre essai gratuit de 14 jours est terminé.</strong> Passez au Pack Pro (5 000 FCFA/mois) pour continuer à publier en illimité.</div>`;
+    trialBannerHtml = `<div style="background:#fef2f2;border:1px solid #ef4444;color:#991b1b;padding:12px 14px;border-radius:14px;font-size:13px;"><strong>Votre essai gratuit de 15 jours est terminé.</strong> Votre boutique reste gratuite avec 5 articles. Passez au Pack Pro (5 000 FCFA/mois) pour publier sans limite.</div>`;
   } else if (hasActiveTrial && trialDaysLeft <= 3) {
     const label = trialDaysLeft === 1 ? 'demain' : `dans ${trialDaysLeft} jours`;
     trialBannerHtml = `<div style="background:#fffbeb;border:1px solid #f59e0b;color:#92400e;padding:12px 14px;border-radius:14px;font-size:13px;"><strong>Attention :</strong> votre essai gratuit se termine <strong>${label}</strong>. Activez votre Pack Pro avant la fin pour garder vos articles illimités.</div>`;
@@ -3258,16 +2894,24 @@
             <div>
               <span class="text-[10px] uppercase tracking-widest text-ink-muted font-semibold block mb-1.5">${esc(t('shopLinkLabel'))}</span>
               <div class="flex items-center gap-2 bg-ivory border border-hairline rounded-2xl p-1.5 pl-3.5">
-                <span class="text-xs sm:text-sm font-medium text-ink truncate flex-1 select-all">${esc(shareUrl)}</span>
+                <span class="text-xs sm:text-sm font-medium text-ink truncate flex-1 select-all">${esc(shopLinkShort(shop))}</span>
                 <button
                   type="button"
-                  onclick="copyText('https://${esc(shareUrl)}', '${esc(t('copiedLink'))}')"
+                  onclick="copyText('${esc(shareUrl)}', '${esc(t('copiedLink'))}')"
                   class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-plum text-ivory text-xs font-semibold hover:bg-plum-hover transition-colors shrink-0"
                 >
                   ${SVG.copy}
                   <span>${esc(t('copyLink'))}</span>
                 </button>
               </div>
+              <button
+                type="button"
+                onclick="shareShopOnWhatsApp('${shop.id}')"
+                class="mt-2 w-full py-2.5 rounded-full bg-[#25D366] text-white text-xs font-semibold flex items-center justify-center gap-2 hover:opacity-95 transition-opacity"
+              >
+                ${SVG.whatsapp}
+                <span>Partager ma boutique sur WhatsApp</span>
+              </button>
             </div>
 
             <button
@@ -3400,6 +3044,13 @@
                           }"
                         >
                           ${esc(prod.sold ? t('markAvail') : t('markSold'))}
+                        </button>
+                        <button
+                          type="button"
+                          onclick="openPublishModal('${shop.id}', '${prod.id}')"
+                          class="px-3 py-1 rounded-full text-[11px] font-semibold border bg-ivory text-ink-muted border-hairline hover:border-plum/40 hover:text-plum transition-colors"
+                        >
+                          Modifier
                         </button>
                         <button
                           type="button"
@@ -3844,17 +3495,6 @@
             `;
           }).join('')}
         </div>
-
-        <div class="mt-4 pt-3 border-t border-hairline flex justify-center">
-          <button
-            type="button"
-            onclick="closeModal('regionSheet'); askResetDemo()"
-            class="inline-flex items-center gap-1.5 text-[11px] text-ink-muted hover:text-plum transition-colors"
-          >
-            ${SVG.rotate}
-            <span>${esc(t('resetDemo'))}</span>
-          </button>
-        </div>
       `;
       openModal('regionSheet');
     }
@@ -3981,28 +3621,30 @@
   }
 }
 
-    function openPublishModal(shopId) {
+    function openPublishModal(shopId, productId = null) {
       const shop = state.shops.find(s => s.id === shopId);
       if (!shop) return;
+      const editing = productId ? state.products.find(p => p.id === productId && p.shopId === shopId) : null;
+      editingProductId = editing ? editing.id : null;
       const currentCount = state.products.filter(p => p.shopId === shopId).length;
-     if (!shop.verified && !(shop.trial_ends_at && new Date(shop.trial_ends_at) > new Date()) && currentCount >= FREE_ARTICLE_LIMIT) {
+     if (!editing && !shop.verified && !(shop.trial_ends_at && new Date(shop.trial_ends_at) > new Date()) && currentCount >= FREE_ARTICLE_LIMIT) {
         openLimitReachedModal(shopId);
         return;
       }
 
       const th = resolveTheme(shop);
-      publishPhotoUrl = DEMO_PRESETS[0].url;
+      publishPhotoUrl = editing ? (editing.image || '') : '';
 
       document.getElementById('publishModalBody').innerHTML = `
         <div class="sticky top-0 z-10 bg-surface/95 backdrop-blur px-5 py-4 border-b border-hairline flex items-center justify-between">
-          <h2 class="font-serif text-2xl font-semibold text-ink">${esc(t('newItemTitle'))}</h2>
+          <h2 class="font-serif text-2xl font-semibold text-ink">${editing ? 'Modifier l’article' : esc(t('newItemTitle'))}</h2>
           <button type="button" onclick="closeModal('publishModal')" class="p-1.5 rounded-full hover:bg-ivory text-ink-muted">${SVG.x}</button>
         </div>
 
         <form onsubmit="submitPublishItem(event, '${shop.id}')" class="p-5 space-y-4">
           <div class="grid grid-cols-12 gap-3 items-center">
             <div class="col-span-5 aspect-[3/4] rounded-2xl overflow-hidden border border-hairline bg-ivory">
-              <img id="publishPreviewImg" src="${esc(publishPhotoUrl)}" alt="Aperçu" class="w-full h-full object-cover" />
+              <div id="publishPreviewWrap" class="w-full h-full">${editorialImg(publishPhotoUrl, 'Aperçu', 'w-full h-full', '')}</div>
             </div>
             <div class="col-span-7 space-y-3">
               <label class="w-full py-2.5 px-3 rounded-full bg-plum-soft text-plum text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer hover:bg-plum/15 transition-colors">
@@ -4011,21 +3653,7 @@
                 <input type="file" accept="image/*" onchange="handlePhotoUpload(event)" class="hidden" />
               </label>
 
-              <div>
-                <span class="block text-[10px] uppercase tracking-widest text-ink-muted mb-1.5">${esc(t('demoPresets'))}</span>
-                <div class="grid grid-cols-3 gap-1.5">
-                  ${DEMO_PRESETS.map((dp, idx) => `
-                    <button
-                      type="button"
-                      data-preset-idx="${idx}"
-                      onclick="pickDemoPreset(${idx})"
-                      class="aspect-square rounded-xl overflow-hidden border-2 transition-all ${idx === 0 ? 'border-plum' : 'border-transparent'}"
-                    >
-                      <img src="${esc(dp.url)}" alt="Démo" class="w-full h-full object-cover" />
-                    </button>
-                  `).join('')}
-                </div>
-              </div>
+              <p class="text-[11px] text-ink-muted leading-snug">Une vraie photo de votre article attire plus de clientes. Sans photo, un visuel VELORA neutre est affiché.</p>
             </div>
           </div>
 
@@ -4034,6 +3662,7 @@
             <input
               id="fItemTitle"
               type="text"
+              value="${esc(editing ? editing.title : '')}"
               required
               maxlength="64"
               placeholder="${esc(t('itemTitlePh'))}"
@@ -4047,6 +3676,7 @@
               <input
                 id="fItemPrice"
                 type="number"
+                value="${editing ? esc(editing.price) : ''}"
                 required
                 min="1"
                 placeholder="25000"
@@ -4060,7 +3690,7 @@
                 class="w-full px-3.5 py-2.5 rounded-2xl bg-ivory border border-hairline text-sm focus:outline-none focus:border-plum/50"
               >
                 ${CATEGORIES.filter(c => c.id !== 'all').map(c => `
-                  <option value="${c.id}">${esc(t(c.key))}</option>
+                  <option value="${c.id}" ${editing && editing.category === c.id ? 'selected' : ''}>${esc(t(c.key))}</option>
                 `).join('')}
               </select>
             </div>
@@ -4071,6 +3701,7 @@
             <input
               id="fItemDetail"
               type="text"
+              value="${esc(editing ? editing.detail : '')}"
               maxlength="90"
               placeholder="${esc(t('shortDetailPh'))}"
               class="w-full px-4 py-2.5 rounded-2xl bg-ivory border border-hairline text-sm focus:outline-none focus:border-plum/50"
@@ -4082,7 +3713,7 @@
             style="background: ${th.gradient}; color: ${th.primaryText};"
             class="w-full py-3.5 rounded-full text-sm font-semibold shadow-editorial hover:opacity-95 transition-opacity"
           >
-            ${esc(t('publishBtn'))}
+            ${editing ? 'Enregistrer les modifications' : esc(t('publishBtn'))}
           </button>
         </form>
       `;
@@ -4097,7 +3728,7 @@
       formDraft.name = val;
       const clean = val.trim() || 'Ma Boutique';
       const slugEl = document.getElementById('liveShopSlug');
-      if (slugEl) slugEl.textContent = 'velora.shop/b/' + slugify(val);
+      if (slugEl) slugEl.textContent = SITE_HOST + '/b/' + slugify(val);
 
       const pName = document.getElementById('previewShopName_create');
       const pAv = document.getElementById('previewAvatar_create');
@@ -4107,7 +3738,7 @@
 
     function onCreateRegionChange(regionId) {
       formDraft.regionId = regionId;
-      const r = REGIONS.find(x => x.id === regionId) || REGIONS[1];
+      const r = REGIONS.find(x => x.id === regionId) || REGIONS[0];
       formDraft.city = r.city;
       const cityEl = document.getElementById('fShopCity');
       if (cityEl) cityEl.value = r.city;
@@ -4132,7 +3763,7 @@
     function detectSellerGps() {
       const lbl = document.getElementById('gpsBtnLabel');
       if (lbl) lbl.textContent = t('detectingGps');
-      const r = REGIONS.find(x => x.id === formDraft.regionId) || REGIONS[1];
+      const r = REGIONS.find(x => x.id === formDraft.regionId) || REGIONS[0];
 
       const finish = (lat, lng) => {
         formDraft.coords = { lat, lng };
@@ -4160,7 +3791,7 @@
     function submitCreateShop(event) {
       event.preventDefault();
       const name = formDraft.name.trim();
-      const r = REGIONS.find(x => x.id === formDraft.regionId) || REGIONS[1];
+      const r = REGIONS.find(x => x.id === formDraft.regionId) || REGIONS[0];
       const city = formDraft.city.trim() || r.city;
       const district = formDraft.district.trim();
       const whatsapp = formDraft.whatsapp.trim();
@@ -4263,19 +3894,6 @@
       navigate('sell');
     }
 
-    function pickDemoPreset(idx) {
-      const p = DEMO_PRESETS[idx];
-      if (!p) return;
-      publishPhotoUrl = p.url;
-      const img = document.getElementById('publishPreviewImg');
-      if (img) img.src = p.url;
-      document.querySelectorAll('[data-preset-idx]').forEach(btn => {
-        const active = Number(btn.getAttribute('data-preset-idx')) === idx;
-        btn.classList.toggle('border-plum', active);
-        btn.classList.toggle('border-transparent', !active);
-      });
-    }
-
     function handlePhotoUpload(event) {
       const file = event.target.files && event.target.files[0];
       if (!file || !file.type.startsWith('image/')) return;
@@ -4298,8 +3916,8 @@
           } catch (err) {
             publishPhotoUrl = e.target.result;
           }
-          const prev = document.getElementById('publishPreviewImg');
-          if (prev) prev.src = publishPhotoUrl;
+          const prev = document.getElementById('publishPreviewWrap');
+          if (prev) prev.innerHTML = editorialImg(publishPhotoUrl, 'Aperçu', 'w-full h-full', '');
         };
         img.src = e.target.result;
       };
@@ -4308,6 +3926,7 @@
 
     function submitPublishItem(event, shopId) {
       event.preventDefault();
+      if (editingProductId) return submitEditItem(shopId, editingProductId);
       const shop = state.shops.find(s => s.id === shopId);
       const currentCount = state.products.filter(p => p.shopId === shopId).length;
      if (shop && !shop.verified && !(shop.trial_ends_at && new Date(shop.trial_ends_at) > new Date()) && currentCount >= FREE_ARTICLE_LIMIT) {
@@ -4351,6 +3970,39 @@
       })();
     }
 
+    function submitEditItem(shopId, productId) {
+      const prod = state.products.find(p => p.id === productId && p.shopId === shopId);
+      if (!prod) return;
+      const title = document.getElementById('fItemTitle').value.trim();
+      const price = parseInt(document.getElementById('fItemPrice').value, 10);
+      if (!title || isNaN(price)) return;
+
+      prod.title = title;
+      prod.price = price;
+      prod.category = document.getElementById('fItemCat').value;
+      prod.detail = document.getElementById('fItemDetail').value.trim();
+      const newImage = publishPhotoUrl;
+      const photoChanged = newImage !== prod.image;
+      prod.image = newImage;
+      editingProductId = null;
+
+      saveState();
+      closeModal('publishModal');
+      showToast('Article modifié !');
+      renderAll();
+
+      (async () => {
+        if (photoChanged && newImage && newImage.startsWith('data:')) {
+          const publicUrl = await uploadImageToSupabase(newImage, shopId);
+          if (publicUrl) {
+            prod.image = publicUrl;
+            saveState();
+          }
+        }
+        await sbSyncProduct(prod);
+      })();
+    }
+
     function toggleSold(productId) {
       const prod = state.products.find(p => p.id === productId);
       if (!prod) return;
@@ -4385,33 +4037,6 @@
       renderAll();
     }
 
-    function askResetDemo() {
-      document.getElementById('confirmModalBody').innerHTML = `
-        <div class="text-center space-y-4">
-          <h3 class="font-serif text-xl font-semibold text-ink">${esc(t('resetConfirm'))}</h3>
-          <div class="flex items-center gap-2">
-            <button type="button" onclick="closeModal('confirmModal')" class="flex-1 py-2.5 rounded-full bg-ivory border border-hairline text-xs font-semibold text-ink">
-              ${esc(t('cancel'))}
-            </button>
-            <button type="button" onclick="confirmResetDemo()" class="flex-1 py-2.5 rounded-full bg-plum text-ivory text-xs font-semibold">
-              OK
-            </button>
-          </div>
-        </div>
-      `;
-      openModal('confirmModal');
-    }
-
-    function confirmResetDemo() {
-      try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
-      const keepLang = state.lang;
-      state = createInitialState();
-      state.lang = keepLang;
-      closeModal('confirmModal');
-      showToast(t('resetDone'));
-      renderAll();
-    }
-
     // =========================================================================
     // 23. NAVIGATION, RECHERCHE & CYCLE DE VIE DES MODALES
     // =========================================================================
@@ -4439,18 +4064,6 @@
       closeModal('regionSheet');
       if (state.view === 'shop') state.view = 'explore';
       renderAll();
-    }
-
-    function setLanguage(langCode) {
-      state.lang = langCode;
-      saveState();
-      document.getElementById('langDropdown').classList.add('hidden');
-      renderAll();
-    }
-
-    function toggleLangMenu(event) {
-      event.stopPropagation();
-      document.getElementById('langDropdown').classList.toggle('hidden');
     }
 
     function setCategory(catId) {
@@ -4496,11 +4109,6 @@
       if (event.target.id === id) closeModal(id);
     }
 
-    document.addEventListener('click', () => {
-      const dd = document.getElementById('langDropdown');
-      if (dd) dd.classList.add('hidden');
-    });
-
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape') {
         ['confirmModal', 'directBuyModal', 'mapModal', 'productModal', 'cartDrawer', 'publishModal', 'regionSheet'].forEach(closeModal);
@@ -4512,6 +4120,7 @@
     // =========================================================================
     function initApp() {
       loadState();
+      applyRoute();
       renderAll();
       sbHydrateFromRemote();
     }
@@ -4522,23 +4131,6 @@
       initApp();
     }
   </script>
-<!-- Carte Certification VELORA -->
-<div style="margin: 20px 16px; padding: 20px; background: #ffffff; border: 1px solid #ece7e2; border-radius: 16px; box-shadow: 0 4px 15px rgba(0,0,0,0.04); font-family: sans-serif; text-align: center;">
-  <div style="display: inline-block; background: #fdf6e7; color: #b8860b; font-size: 12px; font-weight: 700; padding: 4px 12px; border-radius: 20px; margin-bottom: 10px;">
-    ★ BADGE CERTIFIÉ VELORA
-  </div>
-  <h3 style="margin: 0 0 8px 0; font-size: 17px; color: #2b1820;">
-    Faites certifier votre boutique
-  </h3>
-  <p style="margin: 0 0 16px 0; font-size: 13px; color: #666; line-height: 1.5;">
-    Gagnez la confiance des clientes, obtenez le badge vérifié et apparaissez en priorité sur le catalogue. Zéro commission sur vos ventes.
-  </p>
-  <a href="https://wa.me/241077690088?text=Bonjour%2C%20je%20souhaite%20faire%20certifier%20ma%20boutique%20sur%20VELORA." 
-     target="_blank" 
-     style="display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; box-sizing: border-box; background-color: #25D366; color: #ffffff; padding: 13px 16px; border-radius: 12px; font-size: 14px; font-weight: 600; text-decoration: none;">
-    Demander la certification sur WhatsApp
-  </a>
-</div>
 
 </body>
 </html>
