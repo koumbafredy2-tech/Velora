@@ -270,7 +270,7 @@
         if (!dataUrl || !dataUrl.startsWith('data:image/')) return null;
         const resBlob = await fetch(dataUrl);
         const blob = await resBlob.blob();
-        const fileName = `${shopId}/${Date.now()}.jpg`;
+        const fileName = `${shopId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
         const uploadRes = await fetch(`${SUPABASE_URL}/storage/v1/object/${BUCKET_PHOTOS}/${fileName}`, {
           method: 'POST',
           headers: {
@@ -312,6 +312,23 @@
       
 
     /**
+     * Enregistre « ce que je vends » (catégories choisies par la commerçante).
+     * Envoi séparé, ignoré tant que supabase/photos-tailles-categories.sql n'est pas appliqué.
+     */
+    async function sbSyncShopCategories(shop) {
+      if (!shop || shop.isDemo) return;
+      try {
+        await fetch(`${SUPABASE_URL}/rest/v1/shops?id=eq.${encodeURIComponent(shop.id)}`, {
+          method: 'PATCH',
+          headers: sbWriteHeaders({ 'Prefer': 'return=minimal' }),
+          body: JSON.stringify({ categories: shopCategoryIds(shop) })
+        });
+      } catch (e) {
+        // Silencieux
+      }
+    }
+
+    /**
      * Relit la date de fin d'essai fixée par Supabase pour une boutique qui vient d'être créée.
      * Si ce numéro WhatsApp a déjà eu son essai, la date est passée : on prévient la commerçante.
      */
@@ -351,6 +368,16 @@
             description: prod.detail || '',
             photo_url: prod.image || '',
             vendu: !!prod.sold
+          })
+        });
+        // Photos en plus et tailles : envoi séparé, ignoré tant que le script
+        // supabase/photos-tailles-categories.sql n'a pas été appliqué.
+        await fetch(`${SUPABASE_URL}/rest/v1/articles?id=eq.${encodeURIComponent(prod.id)}`, {
+          method: 'PATCH',
+          headers: sbWriteHeaders({ 'Prefer': 'return=minimal' }),
+          body: JSON.stringify({
+            photos: (prod.extraImages || []).filter(u => u && !u.startsWith('data:')),
+            tailles: prod.sizes || ''
           })
         });
       } catch (e) {
@@ -423,6 +450,7 @@
                 verified: !!row.is_verified || !!row.certifiee || row.plan === 'pro' || row.plan === 'vip',
       plan: row.plan || 'free',
                 trial_ends_at: row.trial_ends_at || null,
+                categories: Array.isArray(row.categories) && row.categories.length ? row.categories.map(String) : (existing ? existing.categories || [] : []),
                 certPreRegistered: !!row.preinscription_certification,
                 isOwner: existing ? !!existing.isOwner : false,
                 isDemo: false
@@ -459,6 +487,8 @@
                 category: String(row.categorie || 'fashion'),
                 detail: String(row.description || ''),
                 image: String(row.photo_url || ''),
+                extraImages: Array.isArray(row.photos) ? row.photos.filter(Boolean).map(String).slice(0, MAX_EXTRA_PHOTOS) : (existing ? existing.extraImages || [] : []),
+                sizes: typeof row.tailles === 'string' ? row.tailles : (existing ? existing.sizes || '' : ''),
                 sold: !!row.vendu
               };
               if (existing) {
@@ -585,10 +615,10 @@
     // 3. LES 4 THÈMES RAPIDES + PALETTE PERSONNALISÉE
     // =========================================================================
     const PRESET_THEMES = [
-      { id: 'velvetRose', name: 'Velvet Rose', primary: '#831843', primaryEnd: '#BE185D', accent: '#F472B6', surface: '#FDF2F8' },
-      { id: 'champagneSilk', name: 'Champagne Silk', primary: '#92672A', primaryEnd: '#C69749', accent: '#E8C574', surface: '#FCF8EE' },
-      { id: 'midnightPlum', name: 'Midnight Plum', primary: '#2E1065', primaryEnd: '#5B21B6', accent: '#C084FC', surface: '#F5F3FF' },
-      { id: 'ivoryAtelier', name: 'Ivory Atelier', primary: '#1C1917', primaryEnd: '#44403C', accent: '#D4AF37', surface: '#F5F5F4' }
+      { id: 'velvetRose', name: 'Rose velours', primary: '#831843', primaryEnd: '#BE185D', accent: '#F472B6', surface: '#FDF2F8' },
+      { id: 'champagneSilk', name: 'Soie champagne', primary: '#92672A', primaryEnd: '#C69749', accent: '#E8C574', surface: '#FCF8EE' },
+      { id: 'midnightPlum', name: 'Prune nuit', primary: '#2E1065', primaryEnd: '#5B21B6', accent: '#C084FC', surface: '#F5F3FF' },
+      { id: 'ivoryAtelier', name: 'Ivoire atelier', primary: '#1C1917', primaryEnd: '#44403C', accent: '#D4AF37', surface: '#F5F5F4' }
     ];
 
     const VIBRANT_SWATCHES = [
@@ -641,8 +671,8 @@
         navExplore: 'Explorer',
         navBoutiques: 'Boutiques',
         navCarts: 'Paniers',
-        navSell: 'Vendre',
-        navMyShop: 'Ma Boutique',
+        navSell: 'Créer',
+        navMyShop: 'Ma boutique',
         worldwide: 'Toutes les villes',
         chooseRegion: 'Choisir une région',
         searchPlaceholder: 'Perruque, crème, parfum, robe, boutique…',
@@ -653,6 +683,7 @@
         catFashion: 'Mode',
         catBags: 'Chaussures & Sacs',
         catMakeup: 'Maquillage',
+        catJewelry: 'Bijoux & Accessoires',
         exploreOtherShops: 'Explorer les autres boutiques',
         copyLink: 'Copier le lien',
         seeMap: 'Voir sur la carte',
@@ -788,7 +819,8 @@
       { id: 'perfume', key: 'catPerfume' },
       { id: 'fashion', key: 'catFashion' },
       { id: 'bags', key: 'catBags' },
-      { id: 'makeup', key: 'catMakeup' }
+      { id: 'makeup', key: 'catMakeup' },
+      { id: 'jewelry', key: 'catJewelry' }
     ];
 
     const REGIONS = [
@@ -1020,11 +1052,14 @@
       primaryEnd: '#BE185D',
       accentColor: '#F472B6',
       surfaceColor: '#FDF2F8',
-      customOpen: false
+      customOpen: false,
+      categories: []
     };
 
     let dashStudio = { customOpen: false };
     let publishPhotoUrl = '';
+    let publishExtraPhotos = []; // 2 photos en plus au maximum
+    const MAX_EXTRA_PHOTOS = 2;
     let editingProductId = null;
 
     function loadState() {
@@ -1865,7 +1900,7 @@
         { id: 'explore', label: t('navExplore'), icon: SVG.explore },
         { id: 'boutiques', label: t('navBoutiques'), icon: SVG.store },
         { id: 'carts', label: t('navCarts'), icon: SVG.bag, badge: totalCarts },
-        { id: 'sell', label: hasOwnedShop ? t('navMyShop') : t('navSell'), icon: SVG.plusCircle }
+        { id: 'sell', label: hasOwnedShop ? t('navMyShop') : t('navSell'), icon: hasOwnedShop ? SVG.store : SVG.plusCircle, cta: !hasOwnedShop }
       ];
 
       document.getElementById('bottomNav').innerHTML = tabs.map(tab => {
@@ -1876,7 +1911,7 @@
             onclick="navigate('${tab.id}')"
             class="relative flex flex-col items-center justify-center gap-1 py-1.5 transition-colors ${active ? 'text-plum' : 'text-ink-muted hover:text-ink'}"
           >
-            <span class="relative">
+            <span class="relative ${tab.cta ? `w-10 h-7 -my-0.5 rounded-full flex items-center justify-center ${active ? 'bg-plum text-ivory' : 'bg-plum-soft text-plum'}` : ''}">
               ${tab.icon}
               ${tab.badge > 0 ? `
                 <span class="absolute -top-1.5 -right-2 min-w-[18px] h-[18px] px-1 rounded-full bg-plum text-ivory text-[10px] font-bold flex items-center justify-center shadow-sm">
@@ -1884,7 +1919,7 @@
                 </span>
               ` : ''}
             </span>
-            <span class="text-[10px] font-medium tracking-wide truncate max-w-[78px]">${esc(tab.label)}</span>
+            <span class="text-[10px] ${tab.cta ? 'font-bold text-plum' : 'font-medium'} tracking-wide truncate max-w-[78px]">${esc(tab.label)}</span>
           </button>
         `;
       }).join('');
@@ -2163,10 +2198,32 @@
           </div>
         `;
       }
+      const isDemoProd = prod => { const sh = state.shops.find(x => x.id === prod.shopId); return !!(sh && sh.isDemo); };
+      const real = items.filter(p => !isDemoProd(p));
+      const demos = items.filter(isDemoProd);
+      // Sans vrais articles, on garde la grille d'exemples complète
+      if (real.length === 0) {
+        return `
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+            ${items.map(prod => renderProductCard(prod, true, false)).join('')}
+          </div>
+        `;
+      }
       return `
         <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
-          ${items.map(prod => renderProductCard(prod, true, false)).join('')}
+          ${real.map(prod => renderProductCard(prod, true, false)).join('')}
         </div>
+        ${demos.length ? `
+          <div class="mt-8 space-y-2.5">
+            <div class="flex items-baseline justify-between gap-2">
+              <h3 class="text-[11px] uppercase tracking-widest font-semibold text-ink-muted">Exemples de boutiques</h3>
+              <span class="text-[10px] text-ink-muted">Pas à vendre</span>
+            </div>
+            <div class="flex gap-3 overflow-x-auto no-scrollbar pb-1 -mx-4 px-4">
+              ${demos.map(prod => `<div class="w-40 shrink-0 opacity-90">${renderProductCard(prod, true, false)}</div>`).join('')}
+            </div>
+          </div>
+        ` : ''}
       `;
     }
 
@@ -2399,43 +2456,44 @@
 
       const th = resolveTheme(shop);
       const allShopProducts = state.products.filter(p => p.shopId === shop.id);
-      const catsInShop = ['all', ...new Set(allShopProducts.map(p => p.category))];
+      const presentCats = new Set(allShopProducts.map(p => p.category));
+      const order = [...shopCategoryIds(shop), ...SELLABLE_CATEGORIES.map(c => c.id)];
+      const catsInShop = ['all', ...[...new Set(order)].filter(id => presentCats.has(id))];
       const visibleProducts = state.shopCategory === 'all'
         ? allShopProducts
         : allShopProducts.filter(p => p.category === state.shopCategory);
       const shareUrl = shopLink(shop);
 
       return `
-        <div class="pt-3 space-y-5 anim-fade-in">
-          <div class="flex items-center justify-between gap-2">
+        <div class="pt-3 space-y-4 anim-fade-in">
+          <div class="flex items-center gap-2">
             <button
               type="button"
               onclick="navigate('boutiques')"
-              class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface border border-hairline text-xs font-medium text-ink hover:border-plum/40 transition-colors"
+              aria-label="${esc(t('exploreOtherShops'))}"
+              class="w-9 h-9 shrink-0 rounded-full bg-surface border border-hairline text-ink flex items-center justify-center hover:border-plum/40 transition-colors"
             >
               ${SVG.arrowLeft}
-              <span>${esc(t('exploreOtherShops'))}</span>
             </button>
-
+            <button
+              type="button"
+              onclick="shareShopOnWhatsApp('${shop.id}')"
+              class="flex-1 min-w-0 h-9 rounded-full bg-[#25D366] text-white text-xs font-semibold flex items-center justify-center gap-1.5 hover:opacity-95 transition-opacity"
+            >
+              ${SVG.whatsapp}
+              <span class="truncate">Partager la boutique</span>
+            </button>
             <button
               type="button"
               onclick="copyText('${esc(shareUrl)}', '${esc(t('copiedLink'))}')"
+              aria-label="${esc(t('copyLink'))}"
               style="border-color: ${th.surfaceBorder}; color: ${th.primary}; background-color: ${th.surface};"
-              class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border text-xs font-semibold hover:opacity-85 transition-opacity"
+              class="h-9 shrink-0 inline-flex items-center gap-1.5 px-3 rounded-full border text-xs font-semibold hover:opacity-85 transition-opacity"
             >
               ${SVG.link}
-              <span>${esc(t('copyLink'))}</span>
+              <span>Lien</span>
             </button>
           </div>
-
-          <button
-            type="button"
-            onclick="shareShopOnWhatsApp('${shop.id}')"
-            class="w-full py-2.5 rounded-full bg-[#25D366] text-white text-xs font-semibold flex items-center justify-center gap-2 hover:opacity-95 transition-opacity"
-          >
-            ${SVG.whatsapp}
-            <span>Partager cette boutique sur WhatsApp</span>
-          </button>
 
           ${shop.isDemo ? `
             <div class="rounded-2xl bg-gradient-to-r from-champagne-light via-[#FDF9F2] to-plum-soft border border-champagne-border px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
@@ -2457,46 +2515,38 @@
 
           <section
             style="background: ${th.gradient}; color: ${th.primaryText};"
-            class="rounded-[28px] overflow-hidden shadow-editorial relative theme-smooth"
+            class="rounded-3xl overflow-hidden shadow-editorial relative theme-smooth"
           >
-            <div class="px-5 py-7 sm:px-8 sm:py-9 flex flex-col items-center text-center">
+            <div class="px-4 py-4 sm:px-6 sm:py-5 flex items-center gap-3.5">
               <div
                 style="border-color: ${th.accent};"
-                class="w-20 h-20 sm:w-24 sm:h-24 rounded-full border-[3px] overflow-hidden shadow-md bg-ivory mb-3.5"
+                class="w-14 h-14 sm:w-16 sm:h-16 shrink-0 rounded-full border-[3px] overflow-hidden shadow-md bg-ivory"
               >
                 ${shop.avatar
                   ? `<img src="${esc(shop.avatar)}" alt="${esc(shop.name)}" onerror="this.style.display='none'" class="w-full h-full object-cover" />`
-                  : `<div style="background-color: ${th.accent}; color: ${th.accentText};" class="w-full h-full flex items-center justify-center font-serif font-bold text-2xl">${esc(initials(shop.name))}</div>`
+                  : `<div style="background-color: ${th.accent}; color: ${th.accentText};" class="w-full h-full flex items-center justify-center font-serif font-bold text-lg">${esc(initials(shop.name))}</div>`
                 }
               </div>
-
-              <div class="flex items-center justify-center gap-1.5">
-                <h1 class="font-serif text-3xl sm:text-4xl font-semibold tracking-wide">${esc(shop.name)}</h1>
-                ${shop.verified ? `<span style="color: ${th.accent};" title="${esc(t('verifiedShop'))}">${SVG.verified}</span>` : ''}
-              </div>
-
-              <p style="opacity: 0.84;" class="mt-1 text-xs sm:text-sm tracking-wide">
-                ${esc(shop.tagline || shopLinkShort(shop))}
-              </p>
-
-              <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
-                <span
-                  style="background-color: ${hexToRgba(th.primaryText, 0.15)}; border: 1px solid ${hexToRgba(th.primaryText, 0.25)};"
-                  class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-medium"
-                >
-                  ${SVG.pin}
-                  <span>${esc(shop.district)} · ${esc(shop.city)}, ${esc(shop.country)}</span>
-                </span>
-
-                <button
-                  type="button"
-                  onclick="openMapModal('${shop.id}')"
-                  style="background-color: ${th.accent}; color: ${th.accentText};"
-                  class="inline-flex items-center gap-1 px-3.5 py-1 rounded-full text-[11px] font-bold hover:opacity-90 transition-opacity shadow-sm"
-                >
-                  ${SVG.map}
-                  <span>${esc(t('seeMap'))}</span>
-                </button>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <h1 class="font-serif text-2xl sm:text-3xl font-semibold tracking-wide truncate">${esc(shop.name)}</h1>
+                  ${shop.verified ? `<span style="color: ${th.accent};" class="shrink-0" title="${esc(t('verifiedShop'))}">${SVG.verified}</span>` : ''}
+                </div>
+                <div class="mt-1 flex items-center gap-2 text-[11px] min-w-0">
+                  <span style="opacity: 0.88;" class="inline-flex items-center gap-1 min-w-0">
+                    ${SVG.pin}
+                    <span class="truncate">${esc([shop.district, shop.city].filter(Boolean).join(' · '))}</span>
+                  </span>
+                  <button
+                    type="button"
+                    onclick="openMapModal('${shop.id}')"
+                    style="background-color: ${th.accent}; color: ${th.accentText};"
+                    class="shrink-0 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold hover:opacity-90 transition-opacity"
+                  >
+                    ${SVG.map}
+                    <span>Carte</span>
+                  </button>
+                </div>
               </div>
             </div>
           </section>
@@ -2752,21 +2802,6 @@
               />
             </div>
 
-            <div>
-              <label for="fShopRegion" class="block text-[11px] uppercase tracking-widest text-ink-muted font-semibold mb-1.5">${esc(t('countryRegion'))}</label>
-              <select
-                id="fShopRegion"
-                onchange="onCreateRegionChange(this.value)"
-                class="w-full px-4 py-2.5 rounded-2xl bg-ivory border border-hairline text-sm focus:outline-none focus:border-plum/50"
-              >
-                ${REGIONS.filter(x => x.id !== 'ALL').map(reg => `
-                  <option value="${reg.id}" ${reg.id === formDraft.regionId ? 'selected' : ''}>
-                    ${esc(reg.country)} (${esc(reg.currency)})
-                  </option>
-                `).join('')}
-              </select>
-            </div>
-
             <div class="grid grid-cols-2 gap-3">
               <div>
                 <label for="fShopCity" class="block text-[11px] uppercase tracking-widest text-ink-muted font-semibold mb-1.5">${esc(t('city'))}</label>
@@ -2819,53 +2854,15 @@
               </div>
             </div>
 
+            <div id="createCatsWrap">
+              <label class="block text-[11px] uppercase tracking-widest text-ink-muted font-semibold mb-1">Ce que vous vendez</label>
+              <p class="text-[11px] text-ink-muted mb-2">Vos clientes verront seulement ces rayons. Modifiable plus tard.</p>
+              <div id="createCatsChips" class="flex flex-wrap gap-2">${renderCategoryChoiceChips(formDraft.categories || [], 'toggleDraftCategory')}</div>
+            </div>
+
             <div class="pt-1">
               <label class="block text-[11px] uppercase tracking-widest text-ink-muted font-semibold mb-2">${esc(t('visualTheme'))}</label>
               ${renderThemePickerAndLivePreview('create', formDraft, formDraft.customOpen, formDraft.name, previewLoc, r.currency)}
-            </div>
-
-            <div class="rounded-2xl bg-gradient-to-br from-champagne-light via-[#FDF9F2] to-[#F7ECDA] border border-champagne-border p-4 space-y-3">
-              <div class="flex items-start justify-between gap-3">
-                <div class="space-y-1">
-                  <div class="flex items-center gap-1.5">
-                    <span class="text-champagne-dark">${SVG.verified}</span>
-                    <h3 class="font-serif text-xl font-semibold text-ink leading-none">${esc(t('certTitle'))}</h3>
-                  </div>
-                  <span class="inline-block px-2.5 py-0.5 rounded-full bg-white/85 border border-champagne-border text-[10px] font-semibold text-champagne-dark">
-                    ${esc(t('certBadge'))}
-                  </span>
-                </div>
-
-                <label class="relative inline-flex items-center cursor-pointer shrink-0 mt-0.5">
-                  <input
-                    id="fCertToggle"
-                    type="checkbox"
-                    ${formDraft.certPreRegistered ? 'checked' : ''}
-                    onchange="formDraft.certPreRegistered = this.checked"
-                    class="sr-only peer"
-                  />
-                  <div class="w-11 h-6 bg-[#DFD2C0] rounded-full peer peer-checked:bg-plum transition-colors after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-5 shadow-inner"></div>
-                </label>
-              </div>
-
-              <label for="fCertToggle" class="block text-xs font-semibold text-plum cursor-pointer">
-                ${esc(t('certToggleLabel'))}
-              </label>
-
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs text-ink">
-                <div class="flex items-center gap-1.5 bg-white/65 rounded-xl px-2.5 py-1.5 border border-champagne-border/60">
-                  <span class="text-champagne-dark shrink-0">${SVG.shield}</span>
-                  <span class="font-medium">${esc(t('certBen1'))}</span>
-                </div>
-                <div class="flex items-center gap-1.5 bg-white/65 rounded-xl px-2.5 py-1.5 border border-champagne-border/60">
-                  <span class="text-champagne-dark shrink-0">${SVG.megaphone}</span>
-                  <span class="font-medium">${esc(t('certBen2'))}</span>
-                </div>
-                <div class="flex items-center gap-1.5 bg-white/65 rounded-xl px-2.5 py-1.5 border border-champagne-border/60">
-                  <span class="text-champagne-dark shrink-0">${SVG.verified}</span>
-                  <span class="font-medium">${esc(t('certBen3'))}</span>
-                </div>
-              </div>
             </div>
 
             <button
@@ -2934,9 +2931,11 @@
                 type="button"
                 onclick="startNewShopForm()"
                 style="background-color: ${hexToRgba(th.primaryText, 0.16)}; border: 1px solid ${hexToRgba(th.primaryText, 0.28)};"
-                class="px-3 py-1.5 rounded-full text-[11px] font-semibold shrink-0 hover:opacity-85 transition-opacity"
+                aria-label="${esc(t('newShopBtn'))}"
+                title="${esc(t('newShopBtn'))}"
+                class="w-8 h-8 rounded-full text-base font-semibold shrink-0 flex items-center justify-center hover:opacity-85 transition-opacity"
               >
-                + ${esc(t('newShopBtn'))}
+                +
               </button>
             </div>
 
@@ -3003,6 +3002,14 @@
               <span>${esc(t('publishArticle'))}</span>
             </button>
           </div>
+
+          <section class="bg-surface rounded-3xl border border-hairline p-4 sm:p-5 space-y-3 shadow-sm">
+            <div>
+              <h2 class="font-serif text-2xl font-semibold text-ink">Ce que je vends</h2>
+              <p class="text-xs text-ink-muted mt-0.5">Touchez pour ajouter ou retirer un rayon de votre boutique.</p>
+            </div>
+            <div id="dashCatsChips" class="flex flex-wrap gap-2">${renderCategoryChoiceChips(shopCategoryIds(shop).length ? shopCategoryIds(shop) : [...new Set(state.products.filter(p => p.shopId === shop.id).map(p => p.category))], 'toggleOwnShopCategory')}</div>
+          </section>
 
           <section class="bg-surface rounded-3xl border border-hairline p-4 sm:p-5 space-y-4 shadow-sm">
             <div class="flex items-center gap-2">
@@ -3152,6 +3159,15 @@
     // =========================================================================
     // 18. FICHE PRODUIT (ACHAT DIRECT SÉPARÉ DU PANIER + BLOCAGE MODE EXEMPLE)
     // =========================================================================
+    function showProductPhoto(productId, index) {
+      const prod = state.products.find(p => p.id === productId);
+      const wrap = document.getElementById('productMainImg');
+      if (!prod || !wrap) return;
+      const all = [prod.image, ...(prod.extraImages || [])].filter(Boolean);
+      if (!all[index]) return;
+      wrap.innerHTML = editorialImg(all[index], prod.title, 'aspect-[3/4] sm:h-full', catLabel(prod.category));
+    }
+
     function openProductModal(productId) {
       const prod = state.products.find(p => p.id === productId);
       if (!prod) return;
@@ -3174,7 +3190,16 @@
           </button>
 
           <div class="relative">
-            ${editorialImg(prod.image, prod.title, 'aspect-[3/4] sm:h-full', catLabel(prod.category))}
+            <div id="productMainImg">${editorialImg(prod.image, prod.title, 'aspect-[3/4] sm:h-full', catLabel(prod.category))}</div>
+            ${(prod.extraImages || []).length ? `
+              <div class="absolute bottom-3 left-3 z-20 flex gap-1.5">
+                ${[prod.image, ...prod.extraImages].filter(Boolean).map((u, i) => `
+                  <button type="button" onclick="showProductPhoto('${prod.id}', ${i})" class="w-11 h-11 rounded-lg overflow-hidden border-2 border-white/90 shadow-md bg-ivory">
+                    <img src="${esc(u)}" alt="Photo ${i + 1}" class="w-full h-full object-cover" />
+                  </button>
+                `).join('')}
+              </div>
+            ` : ''}
             ${isDemo ? `
               <span class="absolute top-3 left-3 z-20 px-3 py-1 rounded-full bg-surface/92 backdrop-blur-sm border border-champagne-border text-[10px] font-bold uppercase tracking-widest text-champagne-dark shadow-xs">
                 ${esc(t('demoBadge'))}
@@ -3210,6 +3235,15 @@
               </p>
 
               ${prod.detail ? `<p class="text-xs text-ink-muted leading-relaxed">${esc(prod.detail)}</p>` : ''}
+
+              ${prod.sizes ? `
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-[11px] font-semibold text-ink">Tailles :</span>
+                  ${prod.sizes.split(/[,;/]+/).map(x => x.trim()).filter(Boolean).map(x => `
+                    <span style="border-color: ${th.surfaceBorder}; background-color: ${th.surface};" class="px-2.5 py-0.5 rounded-full border text-[11px] font-medium text-ink">${esc(x)}</span>
+                  `).join('')}
+                </div>
+              ` : ''}
 
               <div class="pt-1 flex items-center gap-1.5 text-xs text-ink-muted">
                 <span style="color: ${th.primary};">${SVG.pin}</span>
@@ -3712,6 +3746,9 @@
 
       const th = resolveTheme(shop);
       publishPhotoUrl = editing ? (editing.image || '') : '';
+      publishExtraPhotos = editing ? [...(editing.extraImages || [])].slice(0, MAX_EXTRA_PHOTOS) : [];
+      const ownCats = shopCategoryIds(shop);
+      const publishCats = SELLABLE_CATEGORIES.filter(c => !ownCats.length || ownCats.includes(c.id) || (editing && editing.category === c.id));
 
       document.getElementById('publishModalBody').innerHTML = `
         <div class="sticky top-0 z-10 bg-surface/95 backdrop-blur px-5 py-4 border-b border-hairline flex items-center justify-between">
@@ -3731,6 +3768,7 @@
                 <input type="file" accept="image/*" onchange="handlePhotoUpload(event)" class="hidden" />
               </label>
 
+              <div id="publishExtraWrap">${renderExtraPhotoSlots()}</div>
               <p class="text-[11px] text-ink-muted leading-snug">Une vraie photo de votre article attire plus de clientes. Sans photo, un visuel VELORA neutre est affiché.</p>
             </div>
           </div>
@@ -3765,10 +3803,12 @@
               <label for="fItemCat" class="block text-[11px] uppercase tracking-widest text-ink-muted font-semibold mb-1.5">${esc(t('category'))}</label>
               <select
                 id="fItemCat"
+                required
                 class="w-full px-3.5 py-2.5 rounded-2xl bg-ivory border border-hairline text-sm focus:outline-none focus:border-plum/50"
               >
-                ${CATEGORIES.filter(c => c.id !== 'all').map(c => `
-                  <option value="${c.id}" ${editing && editing.category === c.id ? 'selected' : ''}>${esc(t(c.key))}</option>
+                <option value="" disabled ${editing || publishCats.length === 1 ? '' : 'selected'}>Choisir…</option>
+                ${publishCats.map(c => `
+                  <option value="${c.id}" ${(editing && editing.category === c.id) || (!editing && publishCats.length === 1) ? 'selected' : ''}>${esc(t(c.key))}</option>
                 `).join('')}
               </select>
             </div>
@@ -3782,6 +3822,17 @@
               value="${esc(editing ? editing.detail : '')}"
               maxlength="90"
               placeholder="${esc(t('shortDetailPh'))}"
+              class="w-full px-4 py-2.5 rounded-2xl bg-ivory border border-hairline text-sm focus:outline-none focus:border-plum/50"
+            />
+          </div>
+          <div>
+            <label for="fItemSizes" class="block text-[11px] uppercase tracking-widest text-ink-muted font-semibold mb-1.5">Tailles disponibles <span class="normal-case tracking-normal font-normal">(facultatif)</span></label>
+            <input
+              id="fItemSizes"
+              type="text"
+              value="${esc(editing ? (editing.sizes || '') : '')}"
+              maxlength="60"
+              placeholder="Ex : 38, 39, 40 ou S, M, L"
               class="w-full px-4 py-2.5 rounded-2xl bg-ivory border border-hairline text-sm focus:outline-none focus:border-plum/50"
             />
           </div>
@@ -3874,6 +3925,13 @@
       const district = formDraft.district.trim();
       const whatsapp = formDraft.whatsapp.trim();
       if (!name || !district) return;
+      const categories = (formDraft.categories || []).filter(id => SELLABLE_CATEGORIES.some(c => c.id === id));
+      if (!categories.length) {
+        showToast('Choisissez au moins une chose que vous vendez');
+        const box = document.getElementById('createCatsWrap');
+        if (box) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
 
       let slug = slugify(name);
       let n = 2;
@@ -3901,6 +3959,7 @@
         coords: formDraft.coords || { lat: r.lat, lng: r.lng },
         verified: false,
         certPreRegistered: !!formDraft.certPreRegistered,
+        categories,
         isOwner: true,
         isDemo: false
       };
@@ -3926,11 +3985,12 @@
         primaryEnd: '#BE185D',
         accentColor: '#F472B6',
         surfaceColor: '#FDF2F8',
-        customOpen: false
+        customOpen: false,
+        categories: []
       };
 
       saveState();
-      sbSyncShop(newShop).then(() => sbRefreshTrial(newShop));
+      sbSyncShop(newShop).then(() => { sbSyncShopCategories(newShop); sbRefreshTrial(newShop); });
       showToast(newShop.certPreRegistered ? t('certSavedToast') : t('shopCreatedToast'));
       renderAll();
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -3944,6 +4004,63 @@
       sbSyncShop(shop);
       showToast(shop.certPreRegistered ? t('certSavedToast') : t('certCancelledToast'));
       renderAll();
+    }
+
+    const SELLABLE_CATEGORIES = CATEGORIES.filter(c => c.id !== 'all');
+
+    // Catégories d'une boutique : son choix, sinon toutes (anciennes boutiques)
+    function shopCategoryIds(shop) {
+      const chosen = (shop && Array.isArray(shop.categories) ? shop.categories : [])
+        .filter(id => SELLABLE_CATEGORIES.some(c => c.id === id));
+      return chosen.length ? chosen : [];
+    }
+
+    function renderCategoryChoiceChips(selected, toggleFn) {
+      return SELLABLE_CATEGORIES.map(c => {
+        const on = selected.includes(c.id);
+        return `
+          <button
+            type="button"
+            onclick="${toggleFn}('${c.id}')"
+            aria-pressed="${on}"
+            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border text-xs font-semibold transition-colors ${
+              on ? 'bg-plum text-ivory border-plum' : 'bg-surface text-ink-muted border-hairline hover:text-ink'
+            }"
+          >
+            ${on ? SVG.check : SVG.plus}
+            <span>${esc(t(c.key))}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function toggleDraftCategory(id) {
+      const list = formDraft.categories || (formDraft.categories = []);
+      const i = list.indexOf(id);
+      if (i >= 0) list.splice(i, 1); else list.push(id);
+      const box = document.getElementById('createCatsChips');
+      if (box) box.innerHTML = renderCategoryChoiceChips(list, 'toggleDraftCategory');
+    }
+
+    function toggleOwnShopCategory(id) {
+      const shop = state.shops.find(s => s.id === state.activeSellerShopId && s.isOwner);
+      if (!shop) return;
+      const list = shopCategoryIds(shop).length
+        ? shopCategoryIds(shop).slice()
+        : [...new Set(state.products.filter(p => p.shopId === shop.id).map(p => p.category))].filter(c => SELLABLE_CATEGORIES.some(x => x.id === c));
+      const i = list.indexOf(id);
+      if (i >= 0) {
+        if (list.length === 1) { showToast('Gardez au moins une catégorie'); return; }
+        list.splice(i, 1);
+      } else {
+        list.push(id);
+      }
+      shop.categories = list;
+      saveState();
+      sbSyncShopCategories(shop);
+      const box = document.getElementById('dashCatsChips');
+      if (box) box.innerHTML = renderCategoryChoiceChips(list, 'toggleOwnShopCategory');
+      showToast('Enregistré');
     }
 
     function startNewShopForm() {
@@ -3972,13 +4089,13 @@
       navigate('sell');
     }
 
-    function handlePhotoUpload(event) {
-      const file = event.target.files && event.target.files[0];
+    function compressPhotoFile(file, done) {
       if (!file || !file.type.startsWith('image/')) return;
       const reader = new FileReader();
       reader.onload = e => {
         const img = new Image();
         img.onload = () => {
+          let out;
           try {
             const maxDim = 560;
             let w = img.width, h = img.height;
@@ -3990,16 +4107,86 @@
             canvas.width = w;
             canvas.height = h;
             canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-            publishPhotoUrl = canvas.toDataURL('image/jpeg', 0.78);
+            out = canvas.toDataURL('image/jpeg', 0.78);
           } catch (err) {
-            publishPhotoUrl = e.target.result;
+            out = e.target.result;
           }
-          const prev = document.getElementById('publishPreviewWrap');
-          if (prev) prev.innerHTML = editorialImg(publishPhotoUrl, 'Aperçu', 'w-full h-full', '');
+          done(out);
         };
         img.src = e.target.result;
       };
       reader.readAsDataURL(file);
+    }
+
+    function handlePhotoUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      compressPhotoFile(file, url => {
+        publishPhotoUrl = url;
+        const prev = document.getElementById('publishPreviewWrap');
+        if (prev) prev.innerHTML = editorialImg(publishPhotoUrl, 'Aperçu', 'w-full h-full', '');
+      });
+    }
+
+    function renderExtraPhotoSlots() {
+      const slots = [];
+      for (let i = 0; i < MAX_EXTRA_PHOTOS; i++) {
+        const url = publishExtraPhotos[i];
+        if (url) {
+          slots.push(`
+            <div class="relative w-14 h-14 rounded-xl overflow-hidden border border-hairline bg-ivory">
+              <img src="${esc(url)}" alt="Photo ${i + 2}" class="w-full h-full object-cover" />
+              <button type="button" onclick="removeExtraPhoto(${i})" aria-label="Retirer cette photo" class="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-surface/95 text-ink flex items-center justify-center shadow-sm">${SVG.x.replace('w-4 h-4', 'w-3 h-3')}</button>
+            </div>
+          `);
+        } else if (i === publishExtraPhotos.length) {
+          slots.push(`
+            <label class="w-14 h-14 rounded-xl border border-dashed border-plum/40 text-plum flex flex-col items-center justify-center cursor-pointer hover:bg-plum-soft/60 transition-colors">
+              ${SVG.plus}
+              <span class="text-[9px] font-semibold mt-0.5">Photo</span>
+              <input type="file" accept="image/*" onchange="handleExtraPhotoUpload(event)" class="hidden" />
+            </label>
+          `);
+        }
+      }
+      return `
+        <div class="space-y-1">
+          <span class="block text-[10px] text-ink-muted">Autres photos (${MAX_EXTRA_PHOTOS} max)</span>
+          <div class="flex gap-2">${slots.join('')}</div>
+        </div>
+      `;
+    }
+
+    function refreshExtraPhotoSlots() {
+      const wrap = document.getElementById('publishExtraWrap');
+      if (wrap) wrap.innerHTML = renderExtraPhotoSlots();
+    }
+
+    function handleExtraPhotoUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      if (publishExtraPhotos.length >= MAX_EXTRA_PHOTOS) return;
+      compressPhotoFile(file, url => {
+        if (publishExtraPhotos.length < MAX_EXTRA_PHOTOS) publishExtraPhotos.push(url);
+        refreshExtraPhotoSlots();
+      });
+    }
+
+    function removeExtraPhoto(index) {
+      publishExtraPhotos.splice(index, 1);
+      refreshExtraPhotoSlots();
+    }
+
+    async function uploadExtraPhotos(prod, shopId) {
+      const out = [];
+      for (const url of (prod.extraImages || [])) {
+        if (url && url.startsWith('data:')) {
+          const publicUrl = await uploadImageToSupabase(url, shopId);
+          if (publicUrl) out.push(publicUrl);
+        } else if (url) {
+          out.push(url);
+        }
+      }
+      prod.extraImages = out;
+      saveState();
     }
 
     function submitPublishItem(event, shopId) {
@@ -4017,7 +4204,8 @@
       const price = parseInt(document.getElementById('fItemPrice').value, 10);
       const category = document.getElementById('fItemCat').value;
       const detail = document.getElementById('fItemDetail').value.trim();
-      if (!title || isNaN(price)) return;
+      const sizes = document.getElementById('fItemSizes').value.trim();
+      if (!title || isNaN(price) || !category) return;
 
       const initialImage = publishPhotoUrl;
       const newProd = {
@@ -4028,6 +4216,8 @@
         category,
         detail,
         image: initialImage,
+        extraImages: [...publishExtraPhotos],
+        sizes,
         sold: false
       };
 
@@ -4044,6 +4234,7 @@
           newProd.image = publicUrl;
           saveState();
         }
+        await uploadExtraPhotos(newProd, shopId);
         await sbSyncProduct(newProd);
       })();
     }
@@ -4059,6 +4250,8 @@
       prod.price = price;
       prod.category = document.getElementById('fItemCat').value;
       prod.detail = document.getElementById('fItemDetail').value.trim();
+      prod.sizes = document.getElementById('fItemSizes').value.trim();
+      prod.extraImages = [...publishExtraPhotos];
       const newImage = publishPhotoUrl;
       const photoChanged = newImage !== prod.image;
       prod.image = newImage;
@@ -4077,6 +4270,7 @@
             saveState();
           }
         }
+        await uploadExtraPhotos(prod, shopId);
         await sbSyncProduct(prod);
       })();
     }
