@@ -114,6 +114,14 @@
     }
     input[type="color"].velora-color-input::-webkit-color-swatch-wrapper { padding: 0; }
     input[type="color"].velora-color-input::-webkit-color-swatch { border: none; border-radius: 9999px; }
+    /* Mini-cartes des boutiques d'exemple sur l'accueil */
+    .demo-mini article .aspect-\[3\/4\] { aspect-ratio: 1 / 1; }
+    .demo-mini article > div:last-child { padding: 6px 7px 7px; }
+    .demo-mini article > div:last-child span.text-ink-muted { display: none; }
+    .demo-mini article .text-plum\/25 { width: 1.25rem; height: 1.25rem; margin-bottom: 2px; }
+    .demo-mini article .font-serif.italic { font-size: 0.75rem; }
+    .demo-mini article .tracking-widest.text-ink-muted\/80 { display: none; }
+    .demo-mini article span.absolute.top-2\.5 { top: 4px; left: 4px; padding: 0 6px; font-size: 8px; }
   </style>
 </head>
 <body class="bg-ivory text-ink antialiased min-h-screen flex flex-col selection:bg-champagne/30 selection:text-plum">
@@ -2219,8 +2227,8 @@
               <h3 class="text-[11px] uppercase tracking-widest font-semibold text-ink-muted">Exemples de boutiques</h3>
               <span class="text-[10px] text-ink-muted">Pas à vendre</span>
             </div>
-            <div class="flex gap-3 overflow-x-auto no-scrollbar pb-1 -mx-4 px-4">
-              ${demos.map(prod => `<div class="w-40 shrink-0 opacity-90">${renderProductCard(prod, true, false)}</div>`).join('')}
+            <div class="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-2 opacity-90 demo-mini">
+              ${demos.slice(0, 6).map(prod => renderProductCard(prod, true, false)).join('')}
             </div>
           </div>
         ` : ''}
