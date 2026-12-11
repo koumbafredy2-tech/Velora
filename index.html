@@ -217,6 +217,51 @@
     }
 
     /**
+     * Clé secrète de propriétaire, tirée au hasard une seule fois et gardée sur ce téléphone.
+     * La base n'accepte une modification de boutique ou d'article que si elle présente cette clé.
+     */
+    const OWNER_KEY_STORAGE = 'velora_owner_key';
+    function getOwnerKey() {
+      try {
+        let k = localStorage.getItem(OWNER_KEY_STORAGE);
+        if (!k || k.length < 32) {
+          const bytes = new Uint8Array(32);
+          crypto.getRandomValues(bytes);
+          k = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+          localStorage.setItem(OWNER_KEY_STORAGE, k);
+        }
+        return k;
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function sbWriteHeaders(extra) {
+      return sbHeaders(Object.assign({ 'x-velora-key': getOwnerKey() }, extra || {}));
+    }
+
+    /**
+     * Boutiques créées avant la clé (ex. Eden) : ce téléphone la réclame une fois auprès de la base.
+     */
+    async function sbClaimLegacyShops() {
+      const mine = (state.shops || []).filter(s => s.isOwner && !s.isDemo);
+      for (const shop of mine) {
+        const flag = 'velora_claimed_' + shop.id;
+        try {
+          if (localStorage.getItem(flag)) continue;
+          const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/claim_legacy_shop`, {
+            method: 'POST',
+            headers: sbWriteHeaders(),
+            body: JSON.stringify({ p_shop_id: shop.id })
+          });
+          if (res.ok && (await res.json()) === true) localStorage.setItem(flag, '1');
+        } catch (e) {
+          // Silencieux : on réessaiera au prochain chargement
+        }
+      }
+    }
+
+    /**
      * Envoie une image compressée (dataURL) vers le bucket public `photos-articles`.
      * Retourne l'URL publique ou null en cas d'erreur / hors-ligne.
      */
@@ -251,7 +296,7 @@
   try {
     await fetch(`${SUPABASE_URL}/rest/v1/shops`, {
       method: 'POST',
-      headers: sbHeaders({ 'Prefer': 'resolution=merge-duplicates,return=minimal' }),
+      headers: sbWriteHeaders({ 'Prefer': 'resolution=merge-duplicates,return=minimal' }),
       body: JSON.stringify({
         id: shop.id,
         name: shop.name,
@@ -296,7 +341,7 @@
       try {
         await fetch(`${SUPABASE_URL}/rest/v1/articles`, {
           method: 'POST',
-          headers: sbHeaders({ 'Prefer': 'resolution=merge-duplicates,return=minimal' }),
+          headers: sbWriteHeaders({ 'Prefer': 'resolution=merge-duplicates,return=minimal' }),
           body: JSON.stringify({
             id: prod.id,
             boutique_id: prod.shopId,
@@ -320,7 +365,7 @@
       try {
         await fetch(`${SUPABASE_URL}/rest/v1/articles?id=eq.${encodeURIComponent(productId)}`, {
           method: 'DELETE',
-          headers: sbHeaders()
+          headers: sbWriteHeaders()
         });
       } catch (e) {
         // Silencieux
@@ -4145,7 +4190,7 @@
       loadState();
       applyRoute();
       renderAll();
-      sbHydrateFromRemote();
+      sbClaimLegacyShops().finally(sbHydrateFromRemote);
     }
 
     if (document.readyState === 'loading') {
