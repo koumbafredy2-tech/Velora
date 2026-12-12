@@ -241,6 +241,86 @@
     }
 
     /**
+     * Récupération sur un nouveau téléphone : le lien « #recup=<clé> » remet la clé de la commerçante
+     * sur ce téléphone. Le « # » n'est jamais envoyé à un serveur. On l'efface de l'adresse aussitôt.
+     */
+    let recoveryJustApplied = false;
+    (function applyRecoveryFromUrl() {
+      try {
+        const m = /^#recup=([0-9a-f]{64})$/.exec(location.hash || '');
+        if (!m) return;
+        localStorage.setItem(OWNER_KEY_STORAGE, m[1]);
+        recoveryJustApplied = true;
+        history.replaceState(null, '', location.pathname + location.search);
+      } catch (e) {
+        // Silencieux
+      }
+    })();
+
+    function recoveryLink() {
+      try {
+        const k = localStorage.getItem(OWNER_KEY_STORAGE) || '';
+        if (!/^[0-9a-f]{64}$/.test(k)) return '';
+        return location.origin + '/#recup=' + k;
+      } catch (e) {
+        return '';
+      }
+    }
+
+    async function copyRecoveryLink() {
+      const link = recoveryLink();
+      if (!link) { showToast('Lien indisponible sur ce téléphone.'); return; }
+      try {
+        await navigator.clipboard.writeText(link);
+        showToast('Lien copié. Gardez-le précieusement.');
+      } catch (e) {
+        window.prompt('Copiez ce lien et gardez-le précieusement :', link);
+      }
+    }
+
+    function shareRecoveryLink() {
+      const link = recoveryLink();
+      if (!link) { showToast('Lien indisponible sur ce téléphone.'); return; }
+      const text = 'Mon lien de récupération Velora (à garder pour moi, il donne accès à ma boutique) : ' + link;
+      window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
+    }
+
+    /**
+     * Retrouve, auprès de la base, les boutiques liées à la clé de ce téléphone et les marque « à moi ».
+     */
+    async function sbMarkOwnedShops() {
+      let changedAny = false;
+      try {
+        let hasKey = false;
+        try { hasKey = (localStorage.getItem(OWNER_KEY_STORAGE) || '').length >= 32; } catch (e) {}
+        if (!hasKey) return false;
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/my_shop_ids`, {
+          method: 'POST',
+          headers: sbWriteHeaders(),
+          body: '{}'
+        });
+        if (!res.ok) return false;
+        const ids = await res.json();
+        if (!Array.isArray(ids)) return false;
+        let found = 0;
+        ids.forEach(id => {
+          const shop = state.shops.find(x => String(x.id) === String(id));
+          if (shop && !shop.isDemo) {
+            found++;
+            if (!shop.isOwner) { shop.isOwner = true; changedAny = true; }
+          }
+        });
+        if (recoveryJustApplied) {
+          recoveryJustApplied = false;
+          showToast(found ? 'Votre boutique est de retour sur ce téléphone.' : "Aucune boutique n'est liée à ce lien.");
+        }
+      } catch (e) {
+        // Silencieux
+      }
+      return changedAny;
+    }
+
+    /**
      * Boutiques créées avant la clé (ex. Eden) : ce téléphone la réclame une fois auprès de la base.
      */
     async function sbClaimLegacyShops() {
@@ -500,6 +580,8 @@
             });
           }
         }
+
+        if (await sbMarkOwnedShops()) changed = true;
 
         if (changed) {
           saveState();
@@ -2902,6 +2984,14 @@
   return `
     <div class="pt-5 space-y-5 anim-fade-in">
       ${trialBannerHtml}
+      <section class="rounded-2xl bg-surface border border-hairline p-4 space-y-2.5">
+        <h2 class="font-serif text-lg font-semibold text-ink">Sauvegarde de ma boutique</h2>
+        <p class="text-xs text-ink-muted leading-relaxed">Si vous changez de téléphone, ouvrez ce lien dessus pour retrouver votre boutique. Gardez-le pour vous : il donne accès à votre boutique.</p>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="copyRecoveryLink()" class="px-3.5 py-1.5 rounded-full bg-ivory border border-hairline text-xs font-medium text-ink hover:border-plum/40">Copier mon lien</button>
+          <button type="button" onclick="shareRecoveryLink()" class="px-3.5 py-1.5 rounded-full bg-ivory border border-hairline text-xs font-medium text-ink hover:border-plum/40">Envoyer sur WhatsApp</button>
+        </div>
+      </section>
           <section
             id="dashShopHero"
             style="background: ${th.gradient}; color: ${th.primaryText};"
