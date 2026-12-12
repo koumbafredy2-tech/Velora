@@ -3168,32 +3168,28 @@
               <div class="space-y-1">
                 <div class="flex items-center gap-1.5">
                   <span class="text-champagne-dark">${SVG.verified}</span>
-                  <h2 class="font-serif text-xl font-semibold text-ink">${esc(t('certTitle'))}</h2>
+                  <h2 class="font-serif text-xl font-semibold text-ink">Pack Pro</h2>
                 </div>
                 <span class="inline-block px-2.5 py-0.5 rounded-full bg-white/85 border border-champagne-border text-[10px] font-semibold text-champagne-dark">
-                  ${esc(t('certBadge'))}
+                  5 000 FCFA par mois · Zéro commission
                 </span>
               </div>
-              ${shop.certPreRegistered ? `
-                <span class="px-2.5 py-1 rounded-full bg-plum text-ivory text-[10px] font-semibold shrink-0">✓ Enregistrée</span>
+              ${shop.verified ? `
+                <span class="px-2.5 py-1 rounded-full bg-plum text-ivory text-[10px] font-semibold shrink-0">✓ Actif</span>
               ` : ''}
             </div>
 
-            <p class="text-xs text-ink leading-relaxed">
-              ${esc(shop.certPreRegistered ? t('certStatusActive') : t('certStatusInactive'))}
-            </p>
+            <ul class="text-xs text-ink leading-relaxed space-y-1">
+              <li>✓ ${esc(t('packProBen1'))}</li>
+              <li>✓ ${esc(t('packProBen2'))}</li>
+              <li>✓ ${esc(t('packProBen3'))}</li>
+            </ul>
 
-            <button
-              type="button"
-              onclick="toggleShopCertification('${shop.id}')"
-              class="px-4 py-2 rounded-full text-xs font-semibold transition-colors ${
-                shop.certPreRegistered
-                  ? 'bg-white/90 border border-champagne-border text-ink-muted hover:text-plum'
-                  : 'bg-plum text-ivory hover:bg-plum-hover'
-              }"
-            >
-              ${esc(shop.certPreRegistered ? t('certCancelBtn') : t('certEnableBtn'))}
-            </button>
+            <p class="text-xs text-ink-muted leading-relaxed">
+              ${shop.verified
+                ? 'Votre boutique a le badge vérifié : vos clientes voient qu’elle est de confiance.'
+                : 'Dès que votre boutique passe en Pro, elle reçoit automatiquement le badge vérifié.'}
+            </p>
           </div>
 
           <!-- Gestion des articles publiés + Limite 5 gratuits -->
