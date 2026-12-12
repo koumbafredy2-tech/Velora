@@ -4135,6 +4135,7 @@
       saveState();
       sbSyncShop(newShop).then(() => { sbSyncShopCategories(newShop); sbRefreshTrial(newShop); });
       showToast(newShop.certPreRegistered ? t('certSavedToast') : t('shopCreatedToast'));
+      setTimeout(() => showToast("Astuce : envoyez-vous votre lien de sauvegarde sur WhatsApp (bouton « Envoyer sur WhatsApp »). C'est votre clé de secours si vous changez de téléphone."), 2600);
       renderAll();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
