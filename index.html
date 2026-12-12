@@ -923,13 +923,13 @@
         freeLimitCounter: 'gratuits',
         unlimitedVerified: 'Illimité · Certifiée',
         limitBannerTitle: 'Limite gratuite atteinte (5/5)',
-        limitBannerSub: 'Passez au Pack Pro / Certification pour publier en illimité.',
+        limitBannerSub: 'Passez au Pack Pro (5 000 FCFA/mois) pour publier en illimité. Écrivez-nous sur WhatsApp pour l’activer.',
         limitReachedTitle: 'Limite de 5 articles gratuits atteinte',
-        limitReachedDesc: 'Les boutiques gratuites sont limitées à 5 articles. Débloquez le Pack Pro / Certification VELORA pour développer votre catalogue sans limite, ou supprimez un ancien article.',
+        limitReachedDesc: 'Les boutiques gratuites sont limitées à 5 articles. Passez au Pack Pro (5 000 FCFA/mois) pour publier sans limite : écrivez-nous sur WhatsApp et nous l’activons pour vous. Vous pouvez aussi supprimer un ancien article.',
         packProBen1: 'Articles illimités',
         packProBen2: 'Badge vérifié',
         packProBen3: 'Mise en avant prioritaire',
-        upgradeToPro: 'Passer au Pack Pro / Certification',
+        upgradeToPro: 'Passer au Pack Pro sur WhatsApp',
         closeBtn: 'Gérer mes articles',
         deleteConfirm: 'Supprimer cet article ?',
         cancel: 'Annuler',
@@ -1076,6 +1076,9 @@
     const SITE_HOST = 'velora-241.pages.dev';
     const SITE_URL = 'https://' + SITE_HOST;
     const CONTACT_WA = '241077690088';
+    // Paiement du Pack Pro : 'whatsapp' = la commerçante écrit à Velora sur WhatsApp et le Pro est activé à la main.
+    // Passer à 'singpay' quand le portefeuille SingPay sera validé (le paiement en ligne reprend alors tel quel).
+    const PRO_PAYMENT_MODE = 'whatsapp';
     const PRICING_TEXT = "Pendant 15 jours, publiez autant d'articles que vous voulez, gratuitement. Ensuite, votre boutique reste gratuite avec 5 articles. Pour publier sans limite, passez au Pack Pro à 5 000 FCFA par mois. Zéro commission sur vos ventes, toujours.";
 
     function shopLink(shop) {
@@ -3024,10 +3027,10 @@
 
   let trialBannerHtml = '';
   if (trialExpired) {
-    trialBannerHtml = `<div style="background:#fef2f2;border:1px solid #ef4444;color:#991b1b;padding:12px 14px;border-radius:14px;font-size:13px;"><strong>Votre essai gratuit de 15 jours est terminé.</strong> Votre boutique reste gratuite avec 5 articles. Passez au Pack Pro (5 000 FCFA/mois) pour publier sans limite.</div>`;
+    trialBannerHtml = `<div style="background:#fef2f2;border:1px solid #ef4444;color:#991b1b;padding:12px 14px;border-radius:14px;font-size:13px;"><strong>Votre essai gratuit de 15 jours est terminé.</strong> Votre boutique reste gratuite avec 5 articles. Passez au Pack Pro (5 000 FCFA/mois) pour publier sans limite.<br>${proButtonHtml(shop.id, t('upgradeToPro'))}</div>`;
   } else if (hasActiveTrial && trialDaysLeft <= 3) {
     const label = trialDaysLeft === 1 ? 'demain' : `dans ${trialDaysLeft} jours`;
-    trialBannerHtml = `<div style="background:#fffbeb;border:1px solid #f59e0b;color:#92400e;padding:12px 14px;border-radius:14px;font-size:13px;"><strong>Attention :</strong> votre essai gratuit se termine <strong>${label}</strong>. Activez votre Pack Pro avant la fin pour garder vos articles illimités.</div>`;
+    trialBannerHtml = `<div style="background:#fffbeb;border:1px solid #f59e0b;color:#92400e;padding:12px 14px;border-radius:14px;font-size:13px;"><strong>Attention :</strong> votre essai gratuit se termine <strong>${label}</strong>. Activez votre Pack Pro avant la fin pour garder vos articles illimités.<br>${proButtonHtml(shop.id, t('upgradeToPro'))}</div>`;
   } else if (hasActiveTrial) {
     trialBannerHtml = `<div style="background:#ecfdf5;border:1px solid #10b981;color:#065f46;padding:10px 14px;border-radius:14px;font-size:13px;">Offre de lancement active : il vous reste <strong>${trialDaysLeft} jours</strong> d'articles illimités offerts.</div>`;
   }
@@ -3843,8 +3846,24 @@
       openModal('confirmModal');
     }
 
+    function proRequestWhatsAppUrl(shop) {
+      const name = shop ? shop.name : 'ma boutique';
+      const link = shop ? `\n${shopLink(shop)}` : '';
+      const text = `Bonjour Velora, je suis la boutique « ${name} ».${link}\nJe veux le Pack Pro à 5 000 FCFA/mois. Comment je paie ?`;
+      return `https://wa.me/${CONTACT_WA}?text=${encodeURIComponent(text)}`;
+    }
+
+    function proButtonHtml(shopId, label) {
+      return `<button type="button" onclick="handleUpgradeFromLimit('${shopId}')" style="margin-top:10px;display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:999px;background:#25D366;color:#fff;font-size:12px;font-weight:600;border:0;">${SVG.whatsapp || ''}<span>${esc(label)}</span></button>`;
+    }
+
     async function handleUpgradeFromLimit(shopId) {
   closeModal('confirmModal');
+  if (PRO_PAYMENT_MODE !== 'singpay') {
+    const shop = state.shops.find(s => s.id === shopId);
+    window.open(proRequestWhatsAppUrl(shop), '_blank', 'noopener');
+    return;
+  }
   showToast('Redirection vers SingPay en cours...');
 
   try {
