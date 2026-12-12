@@ -286,6 +286,57 @@
     }
 
     /**
+     * Change le lien de sauvegarde : une nouvelle clé remplace l'ancienne pour toutes mes boutiques.
+     * Les autres téléphones (et quiconque a l'ancien lien) perdent l'accès.
+     */
+    async function rotateRecoveryKey() {
+      let oldKey = '';
+      try { oldKey = localStorage.getItem(OWNER_KEY_STORAGE) || ''; } catch (e) {}
+      if (!/^[0-9a-f]{64}$/.test(oldKey)) { showToast('Changement impossible sur ce téléphone.'); return; }
+      if (!window.confirm('Changer mon lien de sauvegarde ?\n\nTous les autres téléphones et toute personne qui a l\'ancien lien perdront l\'accès à votre boutique. Seul ce téléphone la gardera.')) return;
+      const bytes = new Uint8Array(32);
+      crypto.getRandomValues(bytes);
+      const newKey = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+      try {
+        localStorage.setItem('velora_owner_key_pending', newKey);
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/rotate_owner_key`, {
+          method: 'POST',
+          headers: sbWriteHeaders(),
+          body: JSON.stringify({ p_new_key: newKey })
+        });
+        const n = res.ok ? await res.json() : 0;
+        if (n > 0) {
+          localStorage.setItem(OWNER_KEY_STORAGE, newKey);
+          localStorage.removeItem('velora_owner_key_pending');
+          renderAll();
+          showToast('Nouveau lien créé. Les anciens ne marchent plus.');
+        } else {
+          localStorage.removeItem('velora_owner_key_pending');
+          showToast('Impossible de changer le lien pour le moment.');
+        }
+      } catch (e) {
+        // Réponse perdue : la base a peut-être changé la clé. On vérifie avec la nouvelle clé.
+        try {
+          const chk = await fetch(`${SUPABASE_URL}/rest/v1/rpc/my_shop_ids`, {
+            method: 'POST',
+            headers: sbHeaders({ 'x-velora-key': newKey }),
+            body: '{}'
+          });
+          const ids = chk.ok ? await chk.json() : [];
+          if (Array.isArray(ids) && ids.length > 0) {
+            localStorage.setItem(OWNER_KEY_STORAGE, newKey);
+            localStorage.removeItem('velora_owner_key_pending');
+            renderAll();
+            showToast('Nouveau lien créé. Les anciens ne marchent plus.');
+            return;
+          }
+        } catch (e2) {}
+        try { localStorage.removeItem('velora_owner_key_pending'); } catch (e3) {}
+        showToast('Connexion impossible. Réessayez.');
+      }
+    }
+
+    /**
      * Retrouve, auprès de la base, les boutiques liées à la clé de ce téléphone et les marque « à moi ».
      */
     async function sbMarkOwnedShops() {
@@ -2991,6 +3042,8 @@
           <button type="button" onclick="copyRecoveryLink()" class="px-3.5 py-1.5 rounded-full bg-ivory border border-hairline text-xs font-medium text-ink hover:border-plum/40">Copier mon lien</button>
           <button type="button" onclick="shareRecoveryLink()" class="px-3.5 py-1.5 rounded-full bg-ivory border border-hairline text-xs font-medium text-ink hover:border-plum/40">Envoyer sur WhatsApp</button>
         </div>
+        <p class="text-[11px] text-ink-muted leading-relaxed pt-1">Téléphone perdu ou lien partagé par erreur ? Changez le lien : seuls les téléphones qui ouvrent le nouveau lien gardent l'accès.</p>
+        <button type="button" onclick="rotateRecoveryKey()" class="px-3.5 py-1.5 rounded-full bg-ivory border border-hairline text-xs font-medium text-ink hover:border-plum/40">Changer mon lien</button>
       </section>
           <section
             id="dashShopHero"
