@@ -966,6 +966,7 @@
     ];
 
     // Visuels neutres (aucune photo de marque) : dessin VELORA + catégorie
+    // Articles d'exemple : photos libres (licence Unsplash), servies par images.unsplash.com
     const DEMO_PRESETS = [
       { cat: 'hair', url: '' },
       { cat: 'skincare', url: '' },
@@ -1056,15 +1057,15 @@
     const DEFAULT_DEMO_IDS = new Set(DEFAULT_SHOPS.map(s => s.id));
 
     const DEFAULT_PRODUCTS = [
-      { id: 'p-1', shopId: 'shop-kenza', title: 'Perruque Lace Frontal HD 20" Ondulée', price: 85000, category: 'hair', detail: '100% Cheveux Humains · Densité 180% · Tulle HD', image: '', sold: false },
-      { id: 'p-2', shopId: 'shop-kenza', title: 'Mèches Brésiliennes Lisses 18" (x3)', price: 56000, category: 'hair', detail: 'Double trame soyeuse · Sans perte', image: '', sold: false },
-      { id: 'p-3', shopId: 'shop-kenza', title: 'Sérum Soie & Argan Capillaire', price: 14500, category: 'skincare', detail: '100 ml · Brillance et protection thermique', image: '', sold: false },
-      { id: 'p-4', shopId: 'shop-perle', title: 'Sac Bandoulière Cuir Champagne', price: 29500, category: 'bags', detail: 'Cuir grainé · Fermoir doré signature', image: '', sold: false },
-      { id: 'p-5', shopId: 'shop-perle', title: 'Sandales Talons Or (37–40)', price: 24000, category: 'bags', detail: 'Talon carré stable 7 cm · Confort soirée', image: '', sold: false },
-      { id: 'p-6', shopId: 'shop-perle', title: 'Robe Satinée Bois de Rose', price: 28000, category: 'fashion', detail: 'Tailles S, M, L · Coupe fluide élégante', image: '', sold: false },
-      { id: 'p-7', shopId: 'shop-noor', title: 'Crème Fouettée Karité & Vanille', price: 12500, category: 'skincare', detail: '250 ml · Hydratation satinée 24h', image: '', sold: false },
-      { id: 'p-8', shopId: 'shop-noor', title: 'Extrait Velours d’Oud & Rose', price: 35000, category: 'perfume', detail: '100 ml · Sillage ambré longue tenue', image: '', sold: false },
-      { id: 'p-9', shopId: 'shop-noor', title: 'Coffret Rouge à Lèvres Mat Velours', price: 16500, category: 'makeup', detail: '3 teintes nude & bordeaux · Sans transfert', image: '', sold: false }
+      { id: 'p-1', shopId: 'shop-kenza', title: 'Perruque Lace Frontal HD 20" Ondulée', price: 85000, category: 'hair', detail: '100% Cheveux Humains · Densité 180% · Tulle HD', image: 'https://images.unsplash.com/photo-1645736279976-59f8fd22720c?auto=format&fit=crop&w=800&q=70', sold: false },
+      { id: 'p-2', shopId: 'shop-kenza', title: 'Mèches Brésiliennes Lisses 18" (x3)', price: 56000, category: 'hair', detail: 'Double trame soyeuse · Sans perte', image: 'https://images.unsplash.com/photo-1745975980824-bc88bd400c78?auto=format&fit=crop&w=800&q=70', sold: false },
+      { id: 'p-3', shopId: 'shop-kenza', title: 'Sérum Soie & Argan Capillaire', price: 14500, category: 'skincare', detail: '100 ml · Brillance et protection thermique', image: 'https://images.unsplash.com/photo-1713768704571-6aeb0d0e5105?auto=format&fit=crop&w=800&q=70', sold: false },
+      { id: 'p-4', shopId: 'shop-perle', title: 'Sac Bandoulière Cuir Champagne', price: 29500, category: 'bags', detail: 'Cuir grainé · Fermoir doré signature', image: 'https://images.unsplash.com/photo-1624687943971-e86af76d57de?auto=format&fit=crop&w=800&q=70', sold: false },
+      { id: 'p-5', shopId: 'shop-perle', title: 'Sandales Talons Or (37–40)', price: 24000, category: 'bags', detail: 'Talon carré stable 7 cm · Confort soirée', image: 'https://images.unsplash.com/photo-1784821926301-400ec420e621?auto=format&fit=crop&w=800&q=70', sold: false },
+      { id: 'p-6', shopId: 'shop-perle', title: 'Robe Satinée Bois de Rose', price: 28000, category: 'fashion', detail: 'Tailles S, M, L · Coupe fluide élégante', image: 'https://images.unsplash.com/photo-1704775990154-b87562565d4c?auto=format&fit=crop&w=800&q=70', sold: false },
+      { id: 'p-7', shopId: 'shop-noor', title: 'Crème Fouettée Karité & Vanille', price: 12500, category: 'skincare', detail: '250 ml · Hydratation satinée 24h', image: 'https://images.unsplash.com/photo-1762840192336-575fba31d28c?auto=format&fit=crop&w=800&q=70', sold: false },
+      { id: 'p-8', shopId: 'shop-noor', title: 'Extrait Velours d’Oud & Rose', price: 35000, category: 'perfume', detail: '100 ml · Sillage ambré longue tenue', image: 'https://images.unsplash.com/photo-1594035910387-fea47794261f?auto=format&fit=crop&w=800&q=70', sold: false },
+      { id: 'p-9', shopId: 'shop-noor', title: 'Coffret Rouge à Lèvres Mat Velours', price: 16500, category: 'makeup', detail: '3 teintes nude & bordeaux · Sans transfert', image: 'https://images.unsplash.com/photo-1773372238338-f26460145162?auto=format&fit=crop&w=800&q=70', sold: false }
     ];
 
     // =========================================================================
