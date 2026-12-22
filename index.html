@@ -3,8 +3,18 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>VELORA — Mini-Boutiques Beauté &amp; Mode</title>
+
+  <!-- Installation sur le téléphone (appli) -->
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="theme-color" content="#3B1730" />
+  <link rel="icon" type="image/png" href="/icones/favicon.png" />
+  <link rel="apple-touch-icon" href="/icones/apple-touch-icon.png" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="VELORA" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 
   <!-- Google Fonts : Cormorant Garamond, Playfair Display & Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -63,13 +73,30 @@
     html {
       scroll-behavior: smooth;
       -webkit-tap-highlight-color: transparent;
+      /* Écran fixe comme une appli : pas de zoom, pas de glissement à gauche ou à droite */
+      touch-action: pan-y;
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
+      overflow-x: hidden;
+      overflow-x: clip;
+      overscroll-behavior-x: none;
     }
     body {
       background-color: #FAF8F5;
       color: #1A1519;
       font-family: 'Plus Jakarta Sans', Inter, system-ui, sans-serif;
       overflow-x: hidden;
+      overflow-x: clip;
+      overscroll-behavior-x: none;
+      max-width: 100%;
     }
+    /* Les bandes qui défilent sur le côté (catégories, photos) restent glissables */
+    .overflow-x-auto, .overflow-x-scroll { touch-action: pan-x pan-y; }
+
+    /* Bouton et aide pour installer l'appli */
+    .velora-install-help { border: 0; border-radius: 24px; padding: 22px; width: min(92vw, 400px); background: #FAF8F5; color: #1A1519; box-shadow: 0 30px 60px -20px rgba(26,21,25,.5); }
+    [data-installer][hidden] { display: none !important; }
+    .velora-install-help::backdrop { background: rgba(26,21,25,.55); }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
@@ -192,6 +219,59 @@
   <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-ink/50 backdrop-blur-[2px] flex items-center justify-center p-4" onclick="closeBackdrop(event, 'confirmModal')">
     <div id="confirmModalBody" class="bg-surface w-full max-w-xs rounded-3xl border border-hairline shadow-editorial p-5 anim-slide-up"></div>
   </div>
+
+  <!-- ==================== AIDE : INSTALLER L'APPLI ==================== -->
+  <dialog id="veloraInstallHelp" class="velora-install-help">
+    <h2 class="font-serif text-2xl font-semibold text-plum">Mettre VELORA sur l'écran d'accueil</h2>
+    <p class="text-sm font-semibold mt-3">Sur iPhone</p>
+    <ol class="list-decimal pl-5 mt-1 space-y-1 text-sm">
+      <li>Ouvrez ce site dans Safari.</li>
+      <li>Touchez le bouton Partager, le carré avec une flèche vers le haut.</li>
+      <li>Choisissez « Sur l'écran d'accueil », puis « Ajouter ».</li>
+    </ol>
+    <p class="text-sm font-semibold mt-3">Sur Android</p>
+    <p class="text-sm mt-1 text-ink-muted">Ouvrez le menu de Chrome (les trois points) et choisissez « Installer l'application » ou « Ajouter à l'écran d'accueil ».</p>
+    <button type="button" data-fermer class="mt-5 w-full px-5 py-3 rounded-full bg-plum text-ivory text-sm font-semibold hover:bg-plum-hover transition-colors">J'ai compris</button>
+  </dialog>
+
+  <script>
+    // Installation de VELORA comme une appli (même principe qu'Électro241)
+    (function () {
+      var deferred = null;
+      var isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      var standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+      window.veloraInstallable = function () { return !standalone && (isIOS || !!deferred); };
+      function refresh() {
+        var show = window.veloraInstallable();
+        document.querySelectorAll('[data-installer]').forEach(function (b) { b.hidden = !show; });
+      }
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () {}); });
+      }
+      window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; refresh(); });
+      window.addEventListener('appinstalled', function () { deferred = null; standalone = true; refresh(); });
+      document.addEventListener('click', async function (e) {
+        var btn = e.target.closest && e.target.closest('[data-installer]');
+        if (!btn) return;
+        if (deferred) {
+          var ev = deferred; deferred = null;
+          ev.prompt();
+          try { await ev.userChoice; } catch (err) {}
+          refresh();
+        } else {
+          var d = document.getElementById('veloraInstallHelp');
+          if (d && d.showModal) d.showModal();
+        }
+      });
+      var help = document.getElementById('veloraInstallHelp');
+      if (help) {
+        help.querySelector('[data-fermer]').addEventListener('click', function () { help.close(); });
+        help.addEventListener('click', function (e) { if (e.target === help) help.close(); });
+      }
+      // iPhone : empêcher le zoom à deux doigts, que Safari autorise malgré la balise viewport
+      document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, { passive: false });
+    })();
+  </script>
 
   <!-- ==================== NOTIFICATIONS TOAST ==================== -->
   <div id="toastStack" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-[90vw] max-w-xs pointer-events-none"></div>
@@ -2135,6 +2215,10 @@
             <button type="button" onclick="navigate('terms')" class="text-ink-muted hover:text-plum">Conditions d'utilisation</button>
           </div>
           <p class="text-[11px] text-ink-muted/80">VELORA · Libreville, Gabon</p>
+          <button type="button" data-installer ${veloraInstallable() ? '' : 'hidden'} class="inline-flex items-center gap-1.5 text-xs font-semibold text-plum underline underline-offset-4">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v11M7.5 10l4.5 4.5 4.5-4.5M5 19.5h14"/></svg>
+            Installer l'appli sur ce téléphone
+          </button>
         </footer>
       `;
     }
@@ -2381,6 +2465,10 @@
                 Combien ça coûte ?
               </button>
             </div>
+            <button type="button" data-installer ${veloraInstallable() ? '' : 'hidden'} class="inline-flex items-center gap-2 mt-1 px-3.5 py-2 rounded-full border border-champagne/50 text-champagne-light text-xs font-semibold hover:bg-ivory/10 transition-colors">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v11M7.5 10l4.5 4.5 4.5-4.5M5 19.5h14"/></svg>
+              Installer l'appli VELORA
+            </button>
           </section>
 
           <div class="relative">
