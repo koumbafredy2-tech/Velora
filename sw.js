@@ -20,6 +20,8 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
   // Seulement les pages et fichiers du site lui-même (jamais Supabase ni WhatsApp).
   if (req.method !== 'GET' || url.origin !== location.origin) return;
+  // La vidéo tuto va droit au réseau : jamais gardée sur le téléphone, lecture par morceaux intacte.
+  if (url.pathname.startsWith('/video/')) return;
   e.respondWith(
     fetch(req).then(res => {
       if (res.ok && (req.mode === 'navigate' || url.pathname.startsWith('/icones/'))) {

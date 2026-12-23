@@ -97,6 +97,24 @@
     .velora-install-help { border: 0; border-radius: 24px; padding: 22px; width: min(92vw, 400px); background: #FAF8F5; color: #1A1519; box-shadow: 0 30px 60px -20px rgba(26,21,25,.5); }
     [data-installer][hidden] { display: none !important; }
     .velora-install-help::backdrop { background: rgba(26,21,25,.55); }
+
+    /* Vidéo tuto « Comment ça marche ? » */
+    html.tuto-ouvert { overflow: hidden; }
+    .tuto { border: 0; margin: 0; padding: 0; width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; overflow: hidden; background: transparent; color: #fff; --haut: 60px; --bas: 12px; }
+    .tuto[open] { display: flex; align-items: center; justify-content: center; }
+    .tuto::backdrop { background: rgba(20,8,17,.97); }
+    .tuto-cadre { width: min(100vw, calc((100vh - var(--haut) - var(--bas)) * 9 / 16)); width: min(100vw, calc((100dvh - var(--haut) - var(--bas)) * 9 / 16)); padding-bottom: var(--bas); }
+    .tuto-tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: var(--haut); padding: 0 4px 0 12px; }
+    .tuto-tete p { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.25; color: #fff; }
+    .tuto-fermer { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 999px; background: rgba(255,255,255,.16); color: #fff; cursor: pointer; }
+    .tuto-fermer:hover { background: rgba(255,255,255,.28); }
+    .tuto-ecran { position: relative; aspect-ratio: 9 / 16; overflow: hidden; border-radius: 16px; background: #1d0f19; }
+    .tuto-ecran video { display: block; width: 100%; height: 100%; object-fit: contain; background: transparent; }
+    .tuto-note { position: absolute; left: 12px; right: 12px; top: 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: 12px; background: rgba(0,0,0,.78); color: #fff; font-size: 14px; line-height: 1.35; }
+    .tuto-note[hidden], .tuto-note button[hidden] { display: none; }
+    .tuto-note button { flex: none; padding: 8px 14px; border: 0; border-radius: 999px; background: #fff; color: #111; font-weight: 700; font-size: 13px; cursor: pointer; }
+    @media (max-height: 480px) { .tuto { --haut: 52px; --bas: 6px; } .tuto-tete { justify-content: flex-end; } .tuto-tete p { display: none; } }
+
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
@@ -270,6 +288,106 @@
       }
       // iPhone : empêcher le zoom à deux doigts, que Safari autorise malgré la balise viewport
       document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, { passive: false });
+    })();
+  </script>
+
+  <!-- ==================== VIDÉO TUTO ==================== -->
+  <script>
+    // Vidéo tuto : un bouton [data-tuto] l'ouvre sur la page. Rien n'est chargé avant le clic.
+    (() => {
+      "use strict";
+      const VIDEO = "/video/velora-tuto-v1.mp4", IMAGE = "/tuto/velora-tuto-v1.jpg", TITRE = "Créer votre boutique, étape par étape";
+      let boite = null;      // la fenêtre ouverte, ou null
+      let etape = false;     // vrai si on a ajouté une étape « retour » dans l'historique
+      let ignorer = false;   // vrai pendant qu'on retire nous-mêmes cette étape
+      let secours = 0;       // au cas où le navigateur ne prévient pas que c'est fait
+      let rouvrir = false;   // clic arrivé pendant ce retrait : on ouvre juste après
+
+      function ouvrir() {
+        if (boite) return;
+        if (ignorer) { rouvrir = true; return; }
+        const d = document.createElement("dialog");
+        d.className = "tuto";
+        d.setAttribute("aria-label", "Vidéo : " + TITRE);
+        d.innerHTML =
+          '<div class="tuto-cadre">' +
+            '<div class="tuto-tete"><p></p><button type="button" class="tuto-fermer" aria-label="Fermer la vidéo">' +
+              '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
+            '<div class="tuto-ecran">' +
+              '<video controls playsinline preload="auto" controlslist="nodownload" width="720" height="1280"></video>' +
+              '<div class="tuto-note" role="status" hidden><span></span><button type="button" hidden>Réessayer</button></div>' +
+            '</div>' +
+          '</div>';
+        d.querySelector(".tuto-tete p").textContent = TITRE;
+        const video = d.querySelector("video"), note = d.querySelector(".tuto-note"), encore = note.querySelector("button");
+        let minuteur = 0;
+
+        const dire = (texte, bouton) => { note.firstChild.textContent = texte || ""; encore.hidden = !bouton; note.hidden = !texte; };
+        const patienter = () => { clearTimeout(minuteur); minuteur = setTimeout(() => dire("Connexion lente : la vidéo arrive, patientez un instant."), 5000); };
+        const calmer = () => { clearTimeout(minuteur); if (!video.error) dire(""); };
+        const lancer = () => { const p = video.play(); if (p) p.catch(() => {}); };
+
+        video.addEventListener("waiting", patienter);
+        video.addEventListener("playing", calmer);
+        video.addEventListener("pause", calmer);
+        video.addEventListener("error", () => { clearTimeout(minuteur); if (boite) dire("La vidéo ne se charge pas. Vérifiez votre connexion.", true); });
+        video.addEventListener("contextmenu", (e) => e.preventDefault());
+        encore.addEventListener("click", () => {
+          const reprise = video.currentTime || 0;
+          dire(""); patienter();
+          video.load();
+          if (reprise) video.addEventListener("loadedmetadata", () => { video.currentTime = reprise; }, { once: true });
+          lancer();
+        });
+        const fermer = () => {
+          if (boite !== d) return;
+          boite = null;
+          clearTimeout(minuteur);
+          video.pause();
+          video.removeAttribute("src");
+          video.load(); // coupe le téléchargement en cours
+          if (d.open) d.close();
+          d.remove();
+          document.documentElement.classList.remove("tuto-ouvert");
+          if (etape) { etape = false; ignorer = true; history.back(); secours = setTimeout(retraitFini, 2000); }
+        };
+        d.fermer = fermer;
+        d.querySelector(".tuto-fermer").addEventListener("click", fermer);
+        d.addEventListener("click", (e) => { if (e.target === d) fermer(); });
+        // Échap, ou retour d'un Android récent : « cancel » arrive tout de suite, « close » parfois plus tard
+        d.addEventListener("cancel", (e) => { if (e.target === d) { e.preventDefault(); fermer(); } });
+        d.addEventListener("close", fermer);
+
+        boite = d;
+        document.body.appendChild(d);
+        document.documentElement.classList.add("tuto-ouvert");
+        d.showModal();
+        try { if (!(history.state && history.state.tuto)) history.pushState({ tuto: 1 }, ""); etape = true; } catch (e) {}
+        video.poster = IMAGE;
+        video.src = VIDEO;
+        patienter();
+        lancer();
+      }
+
+      function retraitFini() {
+        clearTimeout(secours);
+        ignorer = false;
+        if (rouvrir) { rouvrir = false; ouvrir(); }
+      }
+
+      // Bouton retour d'Android : il ferme la vidéo sans quitter la page.
+      window.addEventListener("popstate", (e) => {
+        if (ignorer) { e.stopImmediatePropagation(); retraitFini(); return; }
+        if (!etape) return;
+        etape = false;
+        e.stopImmediatePropagation();
+        if (boite) boite.fermer();
+      });
+      if (history.state && history.state.tuto) history.replaceState(null, "");
+
+      document.addEventListener("click", (e) => {
+        if (e.target.closest && e.target.closest("[data-tuto]")) ouvrir();
+      });
     })();
   </script>
 
@@ -2465,6 +2583,17 @@
                 Combien ça coûte ?
               </button>
             </div>
+            ${state.shops.some(s => s.isOwner) ? '' : `<div>
+              <button type="button" data-tuto class="group inline-flex items-center gap-2.5 pt-1 text-ivory">
+                <span class="w-9 h-9 rounded-full border border-champagne/60 text-champagne flex items-center justify-center group-hover:bg-ivory/10 transition-colors">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 5.6v12.8c0 .8.9 1.3 1.6.8l9.6-6.4c.6-.4.6-1.2 0-1.6L9.6 4.8C8.9 4.3 8 4.8 8 5.6z"/></svg>
+                </span>
+                <span class="text-left leading-tight">
+                  <span class="block text-sm font-semibold">Comment ça marche ?</span>
+                  <span class="block text-xs opacity-70 mt-0.5">Vidéo · 1 min 30</span>
+                </span>
+              </button>
+            </div>`}
             <button type="button" data-installer ${veloraInstallable() ? '' : 'hidden'} class="inline-flex items-center gap-2 mt-1 px-3.5 py-2 rounded-full border border-champagne/50 text-champagne-light text-xs font-semibold hover:bg-ivory/10 transition-colors">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v11M7.5 10l4.5 4.5 4.5-4.5M5 19.5h14"/></svg>
               Installer l'appli VELORA
@@ -3126,6 +3255,12 @@
 
   return `
     <div class="pt-5 space-y-5 anim-fade-in">
+      <div class="flex justify-end -mb-1">
+        <button type="button" data-tuto class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface border border-hairline text-xs font-medium text-plum hover:border-plum/40 transition-colors">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" class="text-champagne" aria-hidden="true"><path d="M8 5.6v12.8c0 .8.9 1.3 1.6.8l9.6-6.4c.6-.4.6-1.2 0-1.6L9.6 4.8C8.9 4.3 8 4.8 8 5.6z"/></svg>
+          Comment ça marche ?
+        </button>
+      </div>
       ${trialBannerHtml}
       <section class="rounded-2xl bg-surface border border-hairline p-4 space-y-2.5">
         <h2 class="font-serif text-lg font-semibold text-ink">Sauvegarde de ma boutique</h2>
